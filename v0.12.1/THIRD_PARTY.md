@@ -30,8 +30,8 @@ names both).
 
 | File | Follows | License (SPDX) | Source |
 |---|---|---|---|
-| `assets/apps/cadcraft/0.12/m3d/earcut.js` | earcut (Mapbox) | ISC | https://github.com/mapbox/earcut |
-| `assets/apps/cadcraft/0.12/usd/earcut.js` | earcut (Mapbox) | ISC | https://github.com/mapbox/earcut |
+| `assets/apps/cadcraft/0.12.1/m3d/earcut.js` | earcut (Mapbox) | ISC | https://github.com/mapbox/earcut |
+| `assets/apps/cadcraft/0.12.1/usd/earcut.js` | earcut (Mapbox) | ISC | https://github.com/mapbox/earcut |
 
 ## License texts
 
