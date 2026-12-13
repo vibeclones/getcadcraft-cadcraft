@@ -1,0 +1,47 @@
+{
+    "format": "cadcraft-edition",
+    "version": 1,
+    "app": "cadcraft",
+    "name": "CadCraft",
+    "edition": "browser",
+    "release": "0.14.2",
+    "semver": "0.14.2",
+    "tag": "cadcraft-v0.14.2",
+    "zip": "cadcraft-browser-edition-v0.14.2.zip",
+    "packed_at": "2026-12-12T22:54:32Z",
+    "from": {
+        "build": "0.14.2",
+        "released_at": "2026-12-12 22:30 UTC",
+        "git": "8c89fe75d (dev had uncommitted changes)"
+    },
+    "license": "Apache-2.0",
+    "libs": {
+        "coolprop": "6.6.0",
+        "cpython-wasi": "3.14.7",
+        "laz-perf": "0.0.7",
+        "liberation-sans": "2.1.5",
+        "manifold-3d": "3.5.4",
+        "noble-ciphers": "2.4.0",
+        "noble-curves": "2.4.0",
+        "noble-hashes": "2.4.0",
+        "pdfjs": "6.3.289",
+        "proj4": "2.22.0",
+        "rdkit": "2026.9.1",
+        "three": "0.186.1",
+        "wasmoon": "1.16.0",
+        "web-e57": "1.2.0",
+        "bootstrap": "5.3.8",
+        "bootstrap-icons": "1.13.2",
+        "archivo": "5.2.8",
+        "noto-sans-lao": "5.3.0"
+    },
+    "changes_to_copied_files": [
+        "help pictures copied in and named relative to the page: 4",
+        "help text left out of the edition (asked from the site when opened): 959 files, 244.3 MB",
+        "Renamed cc-buslab-run.mjs, cc-chip-run.mjs, cc-firmware-run.mjs, cc-openmodelica-get.mjs, cc-openmodelica-run.mjs, pdf.min.mjs, pdf.mjs, pdf.worker.min.mjs, pdf.worker.mjs to .js (and every reference to them), so servers that do not know the .mjs type still serve them as JavaScript.",
+        "Library URLs written as /assets/vendor/<lib>/current/ are pinned to the versions listed in release.json."
+    ],
+    "files": 7446,
+    "bytes_before_this_file": 233258789,
+    "notes": "CadCraft 0.14.2"
+}
