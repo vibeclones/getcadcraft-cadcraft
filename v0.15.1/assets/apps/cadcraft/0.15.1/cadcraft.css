@@ -1,0 +1,1539 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* CadCraft drafting UI — toolbar | layers · drawing · properties | command line | status bar.
+ * Tokens only (paper/model aware); hierarchy by line weight; no shadows. */
+
+.cc {
+  --cc-tabs-h: 1.9rem;
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr) 17.5rem;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "tools tools tools"
+    "left stage right"
+    "cmd cmd cmd"
+    "status status status";
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---- Toolbar ---- */
+.cc-tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  background: var(--sheet-2);
+  border-bottom: var(--pen-2) solid var(--ink);
+  scrollbar-width: thin;
+}
+/* Toolbar rows (CP.1, GJoe2 getcadcraft/cadcraft#2; Settings › CadCraft › Toolbar rows). Wrap = the bars as they were.
+   1 = one line that scrolls sideways; 2 = the groups fill two lines (column by column) and scroll sideways when they do not fit. */
+.cc[data-toolbar-rows="1"] :is(.cc-tools, .cc-in-rbody, .cc-in-quickbar) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.cc[data-toolbar-rows="1"] :is(.cc-tools, .cc-in-rbody, .cc-in-quickbar) > * { flex-shrink: 0; }
+.cc[data-toolbar-rows="2"] :is(.cc-tools, .cc-in-rbody, .cc-in-quickbar) {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content;
+  align-items: start; overflow-x: auto; scrollbar-width: thin;
+}
+.cc[data-toolbar-rows="2"] :is(.cc-tools, .cc-in-rbody, .cc-in-quickbar)[data-rows-wrap] { display: flex; flex-wrap: wrap; }
+.cc-tool-group { display: flex; flex-direction: column; padding: .25rem .35rem .3rem; border-right: var(--pen-1) solid var(--line); flex: 0 0 auto; }
+.cc-tool-group:last-of-type { border-right: 0; }
+.cc-tool-label { font-size: .75rem; font-weight: 600; color: var(--ink-2); padding: 0 .2rem .15rem; }
+.cc-tool-row { display: flex; gap: .1rem; }
+.cc-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .1rem;
+  min-width: 2.6rem;
+  padding: .25rem .2rem .2rem;
+  font: inherit;
+  font-size: .71875rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+  border: var(--pen-1) solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cc-tool .bi { font-size: 1.15rem; line-height: 1; color: var(--layer); }
+.cc-tool:hover { border-color: var(--line); background: var(--sheet); }
+.cc-tool:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.cc-tool[aria-pressed="true"] { border-color: var(--ink); background: var(--sheet); }
+.cc-tool:disabled { opacity: .7; color: var(--ink-2); cursor: default; }   /* FX.90: grey by colour as well as faded (labels-only toolbar) */
+/* Edit › More: a toolbar menu (details/summary; cadcraft.js closes it on a click elsewhere and on Esc) */
+.cc-menu { position: relative; }
+.cc-menu > summary { list-style: none; }
+.cc-menu > summary::-webkit-details-marker { display: none; }
+.cc-menu[open] > summary { border-color: var(--ink); background: var(--sheet); }
+/* 0.9.1: a split tool (Arc, Circle): the button, with a slim caret hard against it that opens the ways to draw it */
+.cc-split { display: flex; align-items: stretch; gap: 0; }
+.cc-split > .cc-tool { min-width: 2.3rem; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cc-split-menu > .cc-split-arrow { min-width: 0; width: .85rem; height: 100%; padding: 0; box-sizing: border-box; justify-content: center; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cc-split-arrow .bi { font-size: .55rem; color: var(--ink-2); }
+.cc-split { position: relative; }
+.cc-split-menu.cc-menu { position: static; }   /* the list hangs from the whole split (under the button), not from the caret */
+.cc-split-menu .cc-menu-list { right: auto; left: 0; min-width: 19rem; }
+.cc-menu-lab { display: inline-flex; align-items: center; gap: .6rem; }
+.cc-menu-ico { display: inline-flex; color: var(--layer); }
+.cc-menu-ico svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+/* the wall tools' drawings from the CadCraft icon set (0.9 WT.1, walls-ui.js) on the toolbar, its Walls menu and the ribbon menu styles */
+[data-tb-key="Walls"] .cc-menu-list { max-height: min(34rem, calc(100vh - 14rem)); overflow-y: auto; min-width: 19rem; }   /* 18 tools: the menu scrolls on a short screen */
+[data-tb-key="Walls"] .cc-menu-list button { align-items: center; }
+[data-sheetset-menu] .cc-menu-list { max-height: min(34rem, calc(100vh - 8rem)); overflow-y: auto; }   /* MW.338: 32 items now: the Sheet Set menu scrolls on a short screen */
+.cc-tool .ccic.cc-wallic { --ic-size: 1.15rem; }
+.cc-menu-ico svg.ccic.cc-wallic { width: 1.4rem; height: 1.4rem; stroke: var(--ic-line); }
+.cc-menu-ico .bi { font-size: 1.15rem; line-height: 1; width: 1.4rem; text-align: center; }
+.cc-in-tool .ccic.cc-wallic { --ic-size: 1.2rem; margin-inline: auto; }
+.cc-in-tool.cc-in-big .ccic.cc-wallic { --ic-size: 1.9rem; }
+.cc-in-tool.cc-in-sm .ccic.cc-wallic, .cc-in-item .ccic.cc-wallic { --ic-size: 1.1rem; margin-inline: 0; }
+.cc-menu-list {
+  position: absolute; z-index: 30; top: calc(100% + .25rem); right: 0; min-width: 15rem;
+  display: flex; flex-direction: column; padding: .25rem 0;
+  background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius);
+}
+.cc-menu-list button { display: flex; justify-content: space-between; gap: 1.25rem; font: inherit; font-size: .875rem; font-weight: 500; text-align: left; color: var(--ink); background: none; border: 0; padding: .35rem .8rem; cursor: pointer; }
+.cc-menu-list button:hover, .cc-menu-list button:focus-visible { background: var(--sheet); text-decoration: underline; outline: none; }
+.cc-menu-list button:disabled { opacity: .45; cursor: default; text-decoration: none; background: none; }
+.cc-menu-list [data-rdrag] span { margin-right: auto; }
+.cc-menu-list button kbd { font: inherit; font-size: .75rem; color: var(--ink-2); background: none; border: 0; padding: 0; }
+.cc-menu-list hr { margin: .25rem 0; border: 0; border-top: var(--pen-1) solid var(--line); opacity: 1; }
+/* Settings › CadCraft: two-choice rows */
+.shell-seg.cc-set-seg2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* The staff tab (staff-panel.inc) sits bottom-left over the page; lift it clear of the command line and the sheet tabs
+   (cadcraft.js fitBars measures where they end). */
+body.app-shell .sp-tab { bottom: var(--cc-sp-bottom, 11.5rem); }
+
+/* Short windows (0.5 VP.5; cadcraft.js fitBars): first the toolbar drops the words under its icons (unless Settings
+   says labels only) and its group names, and the history shows two lines; then the toolbar is one row that scrolls
+   sideways, its menus fixed so the scrolling row doesn't clip them (as in the phone layout). */
+/* 0.9 SU.1083: Settings › CadCraft › Top area › Compact (.cc-top-compact) keeps the same compact step on for good, and also
+   tightens the Drafting classic and Ribbon styles' bars (no group names, no words under the icons). */
+.cc:is(.cc-fit-compact, .cc-top-compact) .cc-tool-label { display: none; }
+body:not([data-shell-tb="labels"]) .cc:is(.cc-fit-compact, .cc-top-compact) .cc-tool > span,
+body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.cc:is(.cc-fit-compact, .cc-top-compact) .cc-tool { min-width: 2.1rem; padding: .3rem .25rem; }
+.cc:is(.cc-fit-compact, .cc-top-compact) .cc-tool-group { padding-block: .2rem; }
+.cc.cc-top-compact .cc-in-pname { display: none; }
+.cc.cc-top-compact .cc-in-plabel:not(:has(button, summary)) { display: none; }
+.cc.cc-top-compact .cc-in-tool { padding-block: .15rem; min-height: 0; }
+.cc.cc-top-compact .cc-in-tool.cc-in-big { min-width: 2.2rem; }
+.cc.cc-fit-compact .cc-history { height: 2.9rem; }
+.cc.cc-fit-row .cc-tools { flex-wrap: nowrap; overflow-x: auto; }
+.cc.cc-fit-row .cc-menu-list { position: fixed; top: auto; left: 1rem; right: 1rem; min-width: 0; }
+.cc.cc-fit-tight .cc-history { height: 1.5rem; }   /* the last line only; F2 / the history keeps the rest */
+.cc.cc-fit-tight .cc-keyrow { padding-block: .15rem; gap: .2rem; }
+.cc.cc-fit-tight .cc-keyrow > button { padding-block: .15rem; min-height: 0; }
+
+/* ---- Panels ---- */
+.cc-panel { overflow-y: auto; min-height: 0; background: var(--sheet-2); }
+.cc-left { grid-area: left; border-right: var(--pen-2) solid var(--ink); }
+.cc-right { grid-area: right; border-left: var(--pen-2) solid var(--ink); }
+.cc-sec { padding: .9rem 1rem; border-bottom: var(--pen-1) solid var(--line); }
+.cc-sec:last-child { border-bottom: 0; }
+.cc-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.cc-h { font-size: var(--fs-sm); font-weight: 700; font-stretch: 112%; margin: 0 0 .5rem; }
+.cc-sec-head .cc-h { margin: 0; }
+.cc-note, .cc-muted { color: var(--ink-2); font-size: .875rem; margin: .5rem 0 0; }
+/* FX.723 (m-1743): Properties says why objects select together (a block, a group) and offers the button that takes them apart */
+.cc-why { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin: .5rem 0 .75rem; padding: .5rem .625rem; border: 1px solid var(--ws-line, var(--line, currentColor)); border-radius: .25rem; }
+.cc-why .cc-note { margin: 0; }
+/* .cc-linkbtn: the site's link-button (site.css) */
+.cc-sec-tools { display: inline-flex; align-items: baseline; gap: .75rem; }
+.cc-sec-tools .cc-menu > summary { cursor: pointer; }
+/* A section's links (New layer, Library…, the sheet set menu, Samples) sat on the title's line and both were cut short ("La…", "Open a sa…"). Owner 2026-11-12:
+   "the links should be under the title … just an icon on the same line … on open move the icon to the (icon label) link, on close restore the icon link".
+   Open (or a layout whose sections do not fold): the title has its own line, the links a line under it, icon and label. Closed: only the icons, on the title's line. */
+.cc-sec-head { flex-wrap: wrap; }
+.cc-sec-head::before { content: ""; order: 4; flex: 0 0 100%; height: 0; margin-top: -.5rem; }   /* a full-width nothing: what comes after it starts a new line */
+.cc-sec-head > :is(.cc-linkbtn, .cc-sec-tools):not([hidden]) { order: 5; flex: 0 1 auto; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .9rem; text-align: left; }
+.cc-sec-head > .cc-linkbtn { gap: .3rem; }
+.cc-sec-head[data-af] { overflow: visible; }
+.cc-sec-head[data-af] > :is(.cc-linkbtn, .cc-sec-tools) { overflow: visible; white-space: normal; }
+.cc-sec-head[data-af="closed"]::before { display: none; }
+.cc-sec-head:not(:has(> :is(.cc-linkbtn, .cc-sec-tools)))::before { display: none; }
+.cc-sec-head[data-af] > .cc-h { flex: 0 1 auto; }
+.cc-sec-head[data-af="closed"] { flex-wrap: nowrap; }
+.cc-sec-head[data-af="closed"] > :is(.cc-linkbtn, .cc-sec-tools) { order: 0; flex: 0 0 auto; flex-wrap: nowrap; gap: .1rem; }
+.cc-sec-head[data-af="closed"] .cc-linkbtn { font-size: 0; text-decoration: none; padding: .15rem .3rem; border-radius: var(--radius); line-height: 1; list-style: none; }
+.cc-sec-head[data-af="closed"] .cc-linkbtn::-webkit-details-marker { display: none; }
+.cc-sec-head[data-af="closed"] .cc-linkbtn .bi { font-size: 1rem; }
+.cc-sec-head[data-af="closed"] .cc-linkbtn:hover { background: var(--sheet); }
+
+
+/* layers */
+.cc-layer-form { display: flex; gap: .4rem; margin-bottom: .5rem; }
+.cc-layers { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
+.cc-layers li { display: grid; grid-template-columns: 1.1rem 1.1rem minmax(0, 1fr) auto; align-items: center; gap: .35rem; padding: .2rem 0; border-top: var(--pen-1) solid var(--grid); }
+.cc-layers li:first-child { border-top: 0; }
+.cc-layers li.is-current .cc-layer-name { font-weight: 700; }
+.cc-layer-cur { width: .7rem; height: .7rem; border: var(--pen-2) solid var(--ink); border-radius: 50%; background: transparent; padding: 0; cursor: pointer; justify-self: center; }
+.is-current .cc-layer-cur { background: var(--ink); }
+.cc-swatch { position: relative; width: 1rem; height: 1rem; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); padding: 0; cursor: pointer; overflow: hidden; }
+.cc-swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+.cc-layer-name { background: none; border: 0; padding: .1rem 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-layer-name:hover { text-decoration: underline; }
+.cc-layer-flags { display: flex; gap: .1rem; }
+/* 0.15 VX.3: in a narrow Layers panel (beside an add-on's panel) the name keeps room to read: the freeze and plot buttons fold into the row's right-click menu (Freeze / Plot entries there) */
+[data-layer-list] { container-type: inline-size; container-name: cc-layers; }
+@container cc-layers (max-width: 16rem) {
+  .cc-layers li { grid-template-columns: 1.1rem 1.1rem minmax(6rem, 1fr) auto; }
+  .cc-layers li .cc-layer-flags .cc-flag-fold { display: none; }
+}
+.cc-flag { background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); padding: 0 .2rem; color: var(--ink-2); cursor: pointer; font-size: .9rem; line-height: 1.4; }
+.cc-flag:hover { border-color: var(--line); color: var(--ink); }
+.cc-flag[aria-pressed="true"] { color: var(--layer-orange); }
+.cc-layers li.is-off .cc-layer-name { color: var(--ink-2); text-decoration: line-through; }
+
+.cc-dl { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: .25rem .75rem; margin: 0; font-size: .875rem; }
+.cc-dl dt { color: var(--ink-2); font-weight: 500; }
+.cc-dl dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cc-report { margin: .6rem 0 0; padding: .5rem .6rem; font-size: .875rem; border-left: var(--pen-3) solid var(--layer-ochre); background: var(--sheet); }
+.cc-report p { margin: 0; }
+.cc-report ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+
+/* properties */
+.cc-props { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: .35rem .6rem; align-items: center; font-size: .875rem; margin: 0; }
+.cc-props label, .cc-props .k { color: var(--ink-2); font-weight: 500; }
+.cc-props .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cc-props .span { grid-column: 1 / -1; }
+.cc-props textarea.cc-input { resize: vertical; min-height: 3.5rem; }
+.cc-props-sub { grid-column: 1 / -1; margin: .4rem 0 0; font-size: .8125rem; font-weight: 700; color: var(--ink-2); }
+.cc-props + .cc-props { margin-top: .9rem; padding-top: .75rem; border-top: var(--pen-1) solid var(--grid); }
+
+/* ---- The Properties panel (props.js + proppanel.js; session cad-props): header row, foldable sections, divider,
+   point pick buttons, the vertex browser, refused entries, auto-hide ---- */
+[data-props] { position: relative; }
+.cc-props.cc-pgrid { grid-template-columns: var(--cc-pk, 44%) minmax(0, 1fr); }
+.cc-props-head { display: flex; gap: .25rem; align-items: center; margin: 0 0 .5rem; }
+.cc-pgroup { flex: 1 1 auto; min-width: 0; width: auto; }
+.cc-pgroup-fill { flex: 1 1 auto; }
+.cc-pbtn, .cc-ppick { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.85rem; height: 1.85rem; padding: 0; }   /* look: btn-icon-cc (site.css); "on" = aria-pressed */
+.cc-ppick { width: 1.5rem; height: 1.5rem; }
+.cc-psec { border-top: var(--pen-1) solid var(--grid); }
+.cc-psec-h { padding: .4rem 0; font-size: .8125rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.cc-psec-h:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
+.cc-psec > .cc-props { padding: 0 0 .65rem; }
+.cc-ppt { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cc-pbool { display: flex; align-items: center; min-height: 1.85rem; }
+.cc-pvtx { display: flex; align-items: center; gap: .15rem; min-width: 0; }
+.cc-pvtx .cc-input { width: 2.6rem; min-width: 0; flex: 0 1 auto; padding-inline: .3rem; }
+.cc-pvtx .cc-muted { margin: 0; white-space: nowrap; font-size: .8125rem; }
+.cc-pvtx .cc-pbtn { width: 1.45rem; }
+.cc-props.cc-pgrid > * { min-width: 0; }
+.cc-pnote { margin: .5rem 0 0; font-size: .8125rem; color: var(--layer-red); }
+.cc-pnote:empty { display: none; }
+.cc-pdiv { position: absolute; top: 0; bottom: 0; width: .5rem; margin-left: -.25rem; cursor: col-resize; z-index: 1; touch-action: none; }
+.cc-pdiv::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: var(--pen-1) solid transparent; }
+.cc-pdiv:hover::after, .cc-pdiv:focus-visible::after { border-left-color: var(--action); }
+.cc-pdiv:focus-visible { outline: none; }
+/* auto-hide: a strip at the edge; pointing at it (or focus, Ctrl+1, PROPERTIES) opens the panel over the drawing */
+.cc-ah-tab { display: none; }
+.cc.cc-ah { position: relative; }
+.cc.cc-ah:not(.shell-panels-managed) { grid-template-columns: var(--cc-lw, 15.5rem) minmax(0, 1fr) 2rem !important; }
+.cc-right.cc-ah-panel { overflow: hidden; }
+.cc-right.cc-ah-panel > :not(.cc-ah-tab):not(.shell-grip) { display: none; }
+.cc-right.cc-ah-panel > .cc-ah-tab {
+  display: flex; align-items: center; gap: .4rem; width: 100%; padding: .75rem 0; writing-mode: vertical-rl;
+  font: inherit; font-size: .8125rem; font-weight: 700; color: var(--ink); background: transparent; border: 0; cursor: pointer;
+}
+.cc-right.cc-ah-panel > .cc-ah-tab:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+.cc-right.cc-ah-panel.cc-ah-open { position: absolute; grid-area: right; justify-self: end; inset: 0 0 0 auto; width: 17.5rem; z-index: 25; overflow-y: auto; }
+.cc-right.cc-ah-panel.cc-ah-open > :not(.cc-ah-tab):not(.shell-grip) { display: revert; }
+.cc-right.cc-ah-panel.cc-ah-open > .cc-ah-tab { display: none; }
+/* Quick Properties (QP): a small panel by the cursor; choosing which properties show (the gear) */
+.cc-qp {
+  position: absolute; z-index: 22; width: 17rem; max-height: min(24rem, calc(100% - 1rem)); overflow-y: auto; padding: .5rem .6rem .6rem;
+  background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius);
+}
+.cc-qp[hidden] { display: none; }
+.cc-qp-head { display: flex; align-items: center; gap: .25rem; margin: 0 0 .45rem; }
+.cc-qp-name { flex: 1 1 auto; font-size: .8125rem; font-weight: 700; }
+.cc-qp .cc-pgroup { flex: 1 1 auto; }
+.cc-pcustom { width: min(34rem, calc(100vw - 2rem)); }
+.cc-pcustom-list { max-height: min(26rem, 60vh); overflow-y: auto; margin-top: .5rem; border: var(--pen-1) solid var(--line); }
+.cc-pcustom-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.cc-pcustom-table th, .cc-pcustom-table td { padding: .25rem .5rem; border-bottom: var(--pen-1) solid var(--grid); text-align: left; font-weight: 500; }
+.cc-pcustom-table thead th { position: sticky; top: 0; background: var(--sheet-2); font-weight: 700; }
+.cc-pcustom-table td { text-align: center; width: 6.5rem; }
+.cc-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.cc-danger { color: var(--layer-red, #b3261e); }
+.cc-sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .25rem; }
+.cc-row { display: flex; gap: .4rem; align-items: center; min-width: 0; }
+
+/* blocks */
+.cc-blocks { list-style: none; margin: 0; padding: 0; font-size: .875rem; max-height: min(24rem, 45vh); overflow-y: auto; overscroll-behavior: contain; }   /* FX: a long block list scrolls inside its panel instead of running off the screen */
+.cc-blocks li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: .5rem; padding: .2rem 0; border-top: var(--pen-1) solid var(--grid); }
+.cc-blocks li:first-child { border-top: 0; }
+.cc-block-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-blocks .cc-muted { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* ---- Stage ---- */
+.cc-stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--sheet); }
+.cc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cc-over { touch-action: none; }
+/* FX.35: the pointer is hidden only while the canvas really draws the crosshair in its place (view.renderOver sets the class). With the crosshair
+ * dropped (a dialog or pop-up opened and closed under a still pointer, the other pane of a split screen) the ordinary pointer shows. */
+.cc-over.cc-xhair-on { cursor: none; }
+.cc-over.cc-ptr-light { cursor: crosshair; }   /* 0.9.1 the light pointer (pointer-perf.js): the system draws the crosshair */
+.cc-over.is-panning { cursor: grabbing; }
+.cc-ptr-note { position: absolute; z-index: 3; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; align-items: flex-start; gap: .5rem; width: max-content; max-width: min(38rem, calc(100% - 2rem)); padding: .6rem .6rem .6rem .9rem; font-size: .875rem; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
+.cc-ptr-note[hidden] { display: none; }
+.cc-ptr-note p { margin: 0; }
+.cc-hint {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  left: 1rem;
+  max-width: min(32rem, calc(100% - 2rem));
+  padding: .75rem 1rem;
+  font-size: .875rem;
+  background: var(--sheet-2);
+  border: var(--pen-2) solid var(--ink);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+.cc-hint-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; margin-bottom: .35rem; }
+.cc-hint-h { margin: 0; font-weight: 700; font-stretch: 112%; }
+.cc-hint-close { pointer-events: auto; display: inline-grid; place-items: center; box-sizing: border-box; width: 1.6rem; height: 1.6rem; padding: 0; font-size: .8125rem; line-height: 1; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
+/* the x sat low and right in its frame (owner 2026-11-12): the icon font's glyph hangs below the text line, so the button is a square that centres a block-level glyph */
+.cc-hint-close.cc-x { padding: 0; }   /* .cc-x (later in this file) adds side padding that pushed the glyph out of the square */
+.cc-hint-close .bi { display: block; line-height: 1; } .cc-hint-close .bi::before { display: block; vertical-align: 0; line-height: 1; }
+.cc-hint-close:hover { border-color: var(--line); background: var(--sheet); }
+.cc-hint-close:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.cc-dyn {   /* dynamic input (F12) by the crosshair */
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: .3rem; padding: .2rem .35rem; font-size: .8125rem;
+  color: var(--ink); background: var(--sheet-2); border: var(--pen-1) solid var(--ink-2); border-radius: var(--radius); pointer-events: none; white-space: nowrap;
+}
+.cc-dyn-p { color: var(--ink-2); }
+.cc-dyn-f { min-width: 4.5rem; padding: 0 .3rem; border: var(--pen-1) solid var(--line); background: var(--sheet); font-variant-numeric: tabular-nums; }
+.cc-dyn-f.is-active { border-color: var(--ink); }
+.cc-dyn-f.is-locked { font-weight: 700; border-style: double; border-width: 3px; }
+.cc-bedit {   /* the block editor's banner (BEDIT) */
+  position: absolute; z-index: 3; top: .5rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .6rem;
+  padding: .35rem .6rem; font-size: .875rem; font-weight: 600; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius);
+}
+.cc-stage.has-doctabs > .cc-bedit { top: calc(var(--cc-tabs-h) + .5rem); }   /* below the document tabs, not under them */
+.cc-bedit > span { white-space: nowrap; }
+.cc-bedit > .cc-select { width: auto; max-width: 12rem; padding: .15rem .35rem; }   /* the visibility state (DB.9) */
+.cc-bedit > .cc-te-btn { white-space: nowrap; }
+/* the hatch bar (hatch-bar.js): a hatch selected, its look changed over the drawing; below the block editor's banner when both show */
+.cc-hbar { position: absolute; z-index: 3; top: .5rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .45rem; flex-wrap: nowrap; max-width: calc(100% - 1rem); white-space: nowrap;
+  padding: .3rem .5rem; font-size: .8125rem; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
+.cc-hbar[hidden] { display: none; }
+.cc-bedit:not([hidden]) ~ .cc-hbar { margin-top: 3rem; }
+.cc-hbar-f { display: inline-flex; align-items: center; gap: .3rem; margin: 0; white-space: nowrap; }
+.cc-hbar .cc-input { width: 4.4rem; padding: .1rem .3rem; font-size: .8125rem; }
+.cc-hbar [data-hbar-tr] { width: 3.4rem; }
+.cc-hbar-more { font: inherit; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .12rem .5rem; cursor: pointer; }
+.cc-hbar select.cc-input { width: auto; max-width: 8rem; }
+.cc-hbar-pat { display: inline-flex; align-items: center; gap: .35rem; font: inherit; font-weight: 600; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .15rem .4rem; cursor: pointer; }
+.cc-hbar-pat:disabled { cursor: default; opacity: .7; }
+.cc-hbar-tile { width: 22px; height: 22px; border: var(--pen-1) solid var(--line); }
+.cc-hbar-x { font: inherit; color: var(--ink-2); background: none; border: 0; padding: .1rem .3rem; cursor: pointer; }
+.cc-hbar-gal { position: absolute; top: calc(100% + .25rem); left: 0; width: min(24rem, 90vw); max-height: min(22rem, 55vh); overflow: auto; padding: .5rem; background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 .4rem 1rem rgba(0, 0, 0, .25); }
+.cc-hbar-gal[hidden] { display: none; }
+.cc-hbar-gal .cc-input { width: 100%; margin-bottom: .4rem; }
+.cc-hbar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: .3rem; }
+.cc-inside-switch { display: inline-flex; gap: .25rem; }   /* MW.90: Show / Fade / Hide the rest */
+.cc-inside-switch > .cc-te-btn { white-space: nowrap; }
+.cc-te { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: .25rem; }   /* MTEXT / TEXTEDIT in place */
+.cc-te-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; padding: .3rem .45rem; font-size: .8125rem;
+  background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); max-width: min(46rem, calc(100vw - 2rem));
+}
+.cc-te-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .3rem .45rem; font-size: .8125rem; background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); max-width: min(46rem, calc(100vw - 2rem)); }
+.cc-te-fbar .cc-te-font { width: 10rem; padding: .15rem .35rem; }
+.cc-te-fbar .cc-te-size { width: 3.5rem; padding: .15rem .35rem; text-align: center; }
+.cc-te-fbar .cc-te-color { width: 2rem; height: 1.75rem; padding: 0; border: var(--pen-1) solid var(--ink); background: var(--sheet); cursor: pointer; }
+.cc-te-fmt { min-width: 1.9rem; font: inherit; font-weight: 600; padding: .15rem .4rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.cc-te-fmt.is-i { font-style: italic; } .cc-te-fmt.is-u { text-decoration: underline; } .cc-te-fmt.is-k { text-decoration: line-through; }
+.cc-te-fmt[aria-pressed="true"] { color: var(--sheet); background: var(--ink); }
+.cc-te-fmt:focus-visible { outline: var(--pen-2) solid var(--ink); outline-offset: 2px; }
+.cc-te-bar .cc-input { width: 5.5rem; padding: .15rem .35rem; }
+.cc-te-bar .cc-select { width: auto; padding: .15rem .35rem; }
+.cc-te-actions { display: flex; gap: .4rem; justify-content: flex-end; }
+.cc-te-ta {
+  display: block; box-sizing: content-box; min-height: 1.2em; padding: 0; margin: 0; resize: none; overflow: hidden;
+  color: var(--ink); background: var(--sheet); border: 0; outline: var(--pen-1) dashed var(--ink-2); white-space: pre-wrap; overflow-wrap: break-word;
+}
+.cc-te-ta:focus-visible { outline: var(--pen-2) solid var(--ink); }
+.cc-te-area { position: relative; align-self: flex-start; }
+.cc-te-grip { position: absolute; top: 0; bottom: 0; right: -.6rem; width: .6rem; cursor: ew-resize; touch-action: none; }
+.cc-te-grip.is-left { right: auto; left: -.6rem; }
+.cc-te-grip::after { content: ''; position: absolute; top: 50%; left: .15rem; width: .3rem; height: min(2rem, 80%); transform: translateY(-50%); background: var(--ink-2); border-radius: 2px; }
+.cc-te-grip:hover::after { background: var(--ink); }
+.cc-hint ul { margin: 0; padding-left: 1.1rem; }
+.cc-hint li + li { margin-top: .2rem; }
+.cc kbd { font-family: inherit; font-size: .8125rem; font-weight: 700; padding: 0 .3rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.cc-drop, .cc-busy {
+  position: absolute;
+  inset: .75rem;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--sheet) 85%, transparent);
+  border: var(--pen-3) dashed var(--action);
+  border-radius: var(--radius);
+}
+.cc-busy { border-style: solid; border-color: var(--line); }
+.cc-drop .bi { color: var(--action); }
+
+/* model / layout tabs, along the bottom of the drawing */
+.cc-tabs {
+  position: absolute;
+  z-index: 2;
+  left: 0; right: 0; bottom: 0;
+  height: var(--cc-tabs-h);
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 .5rem;
+  background: var(--sheet-2);
+  border-top: var(--pen-1) solid var(--line);
+}
+.cc-tablist { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.cc-tab, .cc-tab-add {
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--pen-3) solid transparent;
+  padding: .3rem .75rem .2rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cc-tab { flex: 0 0 auto; max-width: min(18rem, 100%); overflow: hidden; text-overflow: ellipsis; }   /* a long sheet name: the tooltip has it all (VP.5); never wider than the tab list (1366 px at 175 % with both panels docked: final sweep) */
+.cc-tab:hover, .cc-tab-add:hover { color: var(--ink); }
+.cc-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--action); background: var(--sheet); }
+.cc-tab:focus-visible, .cc-tab-add:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+.cc-tab-add { padding-inline: .5rem; }
+.cc-canvases { position: absolute; inset: 0 0 var(--cc-tabs-h) 0; }
+
+/* plot dialog */
+:is(.cc-dialog, .cc-diagram-dlg, .cc-dsdlg, .cc-ss-dialog, .cc-psdlg, .cc-lmdlg, .cc-mt-dlg, .cc-lsdlg, .cc-hldlg, .cc-bomdlg, .cc-attdlg, .cc-dsmod, .cc-saveas, .cc-pcustom, .cc-stds, .cc-solids-again, .cc-lispedit, .cc-lib, .cc-hist, .cc-db, .cc-content, .cc-cmp, .cc-find, .cc-cd, .cc-bpm, .cc-appload, .cc-aliases, .cc-optkeys, .cc-keys) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
+.cc-dialog {
+  width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+}
+.cc-plot { display: flex; flex-direction: column; max-height: calc(100vh - 2.5rem); }
+.cc-plot-foot .cc-note { margin: 0 auto 0 0; }
+.cc-x { font: inherit; background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); color: var(--ink); cursor: pointer; padding: .2rem .4rem; }
+.cc-x:hover { border-color: var(--line); }
+.cc-plot-body { display: grid; grid-template-columns: minmax(22rem, 26rem) minmax(0, 1fr); min-height: 0; overflow: auto; }
+.cc-plot-opts { padding: .9rem 1rem; border-right: var(--pen-1) solid var(--line); display: grid; align-content: start; gap: .9rem; min-width: 0; }
+.cc-plot-opts .cc-note { margin: 0; }
+/* longer words (pt-BR, de, …): a row's controls wrap inside the column instead of running under the preview */
+.cc-plot-opts .cc-row { flex-wrap: wrap; }
+.cc-plot-opts .cc-row > .cc-select, .cc-plot-opts .cc-row > .cc-input { flex: 1 1 7rem; min-width: 0; }
+.cc-plot-opts .cc-row > .btn-sm-cc { flex: 0 0 auto; white-space: nowrap; }
+.cc-plot-opts [data-plot-offset] > .cc-ds-check { flex: 1 0 100%; display: flex; align-items: center; gap: .35rem; }
+.cc-plot-opts [data-plot-offset] > .cc-input { flex: 0 1 5rem; }
+.cc-plot-opts .cc-props > .cc-select, .cc-plot-opts .cc-props > .cc-input { width: 100%; min-width: 0; }
+/* MW.202: Plot, several windows */
+.cc-plot-windows { grid-column: 1 / -1; display: grid; gap: .35rem; min-width: 0; }
+.cc-plot-windows[hidden] { display: none; }
+.cc-plot-windows > .cc-select { width: 100%; min-width: 0; }
+.cc-plot-winlist { list-style: none; margin: 0; padding: 0; max-height: 11rem; overflow: auto; }
+.cc-plot-winlist:empty { display: none; }
+.cc-plot-winlist > li { display: flex; align-items: center; gap: .15rem; border-bottom: var(--pen-1) solid var(--grid); }
+.cc-plot-winlist > li[aria-current] { background: var(--grid); }
+.cc-plot-winrow { flex: 1; min-width: 0; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; padding: .2rem .3rem; cursor: pointer; }
+.cc-plot-winlist .cc-x { font-size: .75rem; }
+.cc-plot-winlist .cc-x:disabled { opacity: .35; cursor: default; border-color: transparent; }
+.cc-plot-preview { position: relative; min-height: 22rem; background: color-mix(in srgb, var(--ink) 12%, var(--sheet)); }
+.cc-plot-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.cc-ask { width: min(30rem, calc(100vw - 2rem)); }
+.cc-find { width: min(38rem, calc(100vw - 2rem)); }
+.cc-find-opts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.cc-find-list { list-style: none; margin: 0; padding: 0; max-height: 14rem; overflow: auto; font-size: .875rem; }
+.cc-find-list li { padding: .2rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.cc-find-list .k { font-weight: 600; }
+.cc-find-to { color: var(--ink-2); }
+.cc-ask-text { margin: 0; padding: 1rem; }
+
+/* ---- Command line ---- */
+.cc-cmd { grid-area: cmd; background: var(--sheet-2); border-top: var(--pen-2) solid var(--ink); }
+.cc-history {
+  list-style: none;
+  margin: 0;
+  padding: .3rem 1rem 0;
+  height: 4.6rem;
+  overflow-y: auto;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+}
+.cc-history li { line-height: 1.4; }
+.cc-history li.is-cmd { color: var(--ink); font-weight: 600; }
+.cc-cmdline { display: flex; align-items: center; gap: .5rem; padding: .25rem 1rem .4rem; border-top: var(--pen-1) solid var(--grid); }
+.cc-prompt { flex: 0 1 auto; font-size: .875rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
+.cc-prompt.has-buttons { display: flex; align-items: center; gap: .25rem; min-width: 0; max-width: 85%; overflow-x: auto; overflow-y: hidden; text-overflow: clip; scrollbar-width: thin; }   /* a prompt whose options are buttons (MLEDIT): one row, so the drawing keeps its height */
+.cc-prompt.has-buttons > * { flex: 0 0 auto; }
+.cc-cmd-input { flex: 1 1 8rem; min-width: 6rem; font: inherit; font-size: .9375rem; font-weight: 600; color: var(--ink); background: transparent; border: 0; border-bottom: var(--pen-1) solid var(--line); padding: .1rem 0; }
+.cc-cmd-input:focus { outline: none; border-bottom: var(--pen-2) solid var(--action); }
+.cc-suggest { flex: 0 1 auto; font-size: .8125rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 0.9 SU.1083 (cmdline.js): the grip, the history button and the … menu on the line; the height handle on the top edge, the width
+   handle on the right edge (floating only); data-cmd-dock bottom | float, data-cmd-lines std | one | n (--cc-cmd-lines); .is-pop =
+   the history pop-up (the same list, one live region); the peek = the last message for a moment in one-line mode. Phones keep their
+   own layout (docked, one history line): only the history button and the pop-up apply there. */
+.cc-cmd { position: relative; }
+.cc-cmd-btn, .cc-cmd-grip {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; height: 1.6rem; padding: 0 .3rem;
+  font: inherit; font-size: .875rem; color: var(--ink-2); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer;
+}
+.cc-cmd-btn::-webkit-details-marker { display: none; }
+.cc-cmd-more > summary.cc-cmd-btn { list-style: none; }
+.cc-cmd-btn:hover, .cc-cmd-grip:hover, .cc-cmd-more[open] > summary { color: var(--ink); border-color: var(--line); background: var(--sheet); }
+.cc-cmd-btn[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); background: var(--sheet); }
+.cc-cmd-btn:focus-visible, .cc-cmd-grip:focus-visible, .cc-cmd-size:focus-visible, .cc-cmd-wsize:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.cc-cmd-grip { min-width: 1.1rem; padding: 0; margin-left: -.6rem; cursor: grab; touch-action: none; }
+.cc-cmd.is-moving .cc-cmd-grip { cursor: grabbing; }
+.cc .cc-cmd .cc-cmd-more > .cc-menu-list { position: absolute; top: auto; bottom: calc(100% + .25rem); left: auto; right: 0; min-width: 16rem; }
+.cc .cc-cmd.is-pop-down .cc-cmd-more > .cc-menu-list { bottom: auto; top: calc(100% + .25rem); }
+.cc-cmd-size { position: absolute; left: 0; right: 0; top: -.25rem; height: .5rem; z-index: 3; cursor: ns-resize; touch-action: none; }
+.cc-cmd-wsize { position: absolute; top: 0; bottom: 0; right: -.25rem; width: .5rem; z-index: 3; cursor: ew-resize; touch-action: none; }
+.cc-cmd-wsize[hidden], .cc-cmd-peek[hidden] { display: none; }
+html:not(.cc-phone) .cc-cmd[data-cmd-lines="n"] .cc-history { height: calc(var(--cc-cmd-lines, 3) * 1.4em + .3rem); }
+html:not(.cc-phone) .cc-cmd[data-cmd-lines="one"]:not(.is-pop) .cc-history {   /* hidden, still read out */
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+html:not(.cc-phone) .cc-cmd[data-cmd-lines="one"] .cc-cmdline { border-top: 0; padding-top: .3rem; }
+.cc-cmd-peek {
+  position: absolute; left: .5rem; right: auto; max-width: min(48rem, calc(100% - 1rem)); bottom: calc(100% + .2rem); z-index: 39; padding: .15rem .6rem; pointer-events: none;
+  font-size: .8125rem; line-height: 1.4; white-space: pre-wrap; color: var(--ink); background: var(--sheet-2);
+  border: var(--pen-1) solid var(--line); border-radius: var(--radius);
+}
+.cc-cmd.is-pop-down .cc-cmd-peek { bottom: auto; top: calc(100% + .2rem); }
+html .cc .cc-cmd.is-pop[data-cmd-lines] .cc-history {   /* over the chosen height (data-cmd-lines n) and the phone's one line */
+  position: absolute; left: 0; right: 0; bottom: 100%; z-index: 41; width: auto; height: min(22rem, 55vh); margin: 0; padding: .4rem 1rem; clip-path: none;
+  white-space: pre-wrap; overflow-y: auto; background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-bottom: var(--pen-1) solid var(--line);
+}
+html .cc .cc-cmd.is-pop.is-pop-down[data-cmd-lines] .cc-history { bottom: auto; top: 100%; border-bottom: var(--pen-2) solid var(--ink); border-top: var(--pen-1) solid var(--line); }
+html:not(.cc-phone) .cc .cc-cmd[data-cmd-dock="float"] {
+  position: absolute; z-index: 40; grid-area: auto; margin: 0; border: var(--pen-2) solid var(--ink); border-radius: var(--radius);
+  background: color-mix(in srgb, var(--sheet-2) 94%, transparent);
+}
+html:not(.cc-phone) .cc .cc-cmd[data-cmd-dock="float"] .cc-history { border-radius: var(--radius) var(--radius) 0 0; }
+.cc-cmd.is-dock-target { outline: var(--pen-3) dashed var(--action); outline-offset: 2px; }
+html.cc-phone .cc-cmd :is(.cc-cmd-grip, .cc-cmd-size, .cc-cmd-wsize, .cc-cmd-more) { display: none; }
+.cc-set-range { display: block; margin-top: .6rem; font-size: .875rem; font-weight: 600; }
+#cc-set-cmdlines { width: 100%; }
+
+/* ---- Status bar ---- */
+.cc-status { grid-area: status; display: flex; align-items: center; gap: 1rem; padding: .2rem 1rem; font-size: .8125rem; background: var(--sheet-2); border-top: var(--pen-1) solid var(--line); }
+.cc-coords { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 13rem; }
+.cc-status-msg { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.cc-seltotals { display: flex; gap: .75rem; flex: 0 0 auto; font-variant-numeric: tabular-nums; white-space: nowrap; }   /* 0.6 DF.4 */
+.cc-seltotals[hidden] { display: none; }
+html.cc-phone .cc-seltotals { display: none; }
+.cc-toggles { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
+.cc-toggle { font: inherit; font-size: .8125rem; font-weight: 600; padding: .05rem .5rem; color: var(--ink-2); background: transparent; border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.cc-toggle[aria-pressed="true"] { color: var(--on-action); background: var(--action); border-color: var(--action); }
+.cc-snapkinds { position: relative; }
+.cc-snapkinds summary { list-style: none; cursor: pointer; padding: .05rem .35rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.cc-snapkinds summary::-webkit-details-marker { display: none; }
+.cc-snapkinds fieldset { position: absolute; z-index: 20; right: 0; bottom: calc(100% + .35rem); min-width: 12rem; margin: 0; padding: .5rem .75rem; background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
+.cc-snapkinds legend { float: left; width: 100%; font-size: .8125rem; font-weight: 700; margin: 0 0 .3rem; padding: 0; }
+.cc-snapkinds fieldset { white-space: normal; width: max-content; max-width: calc(100vw - 8px); }   /* a status bar's nowrap must not lay the list out in one row */
+.cc-snapkinds[open] > [data-snap-kinds] > label { display: flex; white-space: nowrap; }   /* one snap a line, also in the Pro skin's status bar (its labels are inline-flex) */
+.cc-snapkinds label { display: flex; align-items: center; gap: .45rem; padding: .12rem 0; font-size: .875rem; cursor: pointer; }
+.cc-snapkinds input { accent-color: var(--action); }
+
+@media (max-width: 1100px) {
+  .cc { grid-template-columns: 13rem minmax(0, 1fr) 15rem; }
+}
+@media (max-width: 760px) {
+  body.app-shell .sp-tab { bottom: .75rem; }
+  .cc-plot-body { grid-template-columns: minmax(0, 1fr); }
+  .cc-plot-opts { border-right: 0; border-bottom: var(--pen-1) solid var(--line); }
+  .cc-plot-preview { min-height: 16rem; }
+  .cc-tools { flex-wrap: nowrap; overflow-x: auto; }
+  .cc-menu-list { position: fixed; top: auto; left: 1rem; right: 1rem; min-width: 0; }
+  .shell-seg.cc-set-seg2 { grid-template-columns: minmax(0, 1fr); }
+  .cc {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 62vh auto auto auto auto;
+    grid-template-areas: "tools" "stage" "cmd" "status" "right" "left";
+    height: auto;
+  }
+  .cc-left, .cc-right { border: 0; border-top: var(--pen-2) solid var(--ink); }
+  .cc-status { flex-wrap: wrap; gap: .5rem; padding-inline: 1rem; }
+  .cc-coords { min-width: 0; }
+  .cc-hint { font-size: .8125rem; }
+}
+
+/* ---- library panel (libpanel.js) and attribute rows ---- */
+.cc-lib { width: min(72rem, calc(100vw - 2rem)); }
+.cc-lib-frame { display: flex; flex-direction: column; max-height: calc(100vh - 2.5rem); min-height: min(36rem, calc(100vh - 2.5rem)); }
+.cc-lib-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.cc-lib-bar .cc-tablist { display: flex; }
+.cc-lib-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin-left: auto; padding-bottom: .4rem; font-size: .875rem; }
+.cc-lib-search { display: flex; flex-wrap: wrap; gap: .5rem; padding: .6rem 1rem; }
+.cc-lib-search .cc-input { flex: 1 1 14rem; width: auto; }
+.cc-lib-search .cc-select { flex: 0 1 14rem; width: auto; }
+.cc-lib-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 1rem 1rem; }
+.cc-lib-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+.cc-lib-card { display: grid; grid-template-rows: auto 1fr auto; gap: .5rem; padding: .6rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); background: var(--sheet); }
+.cc-lib-card.is-withdrawn { border-color: var(--layer-red); }
+.cc-lib-card .btn-plot { justify-self: start; }
+.cc-lib-prev { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--sheet-2); border: var(--pen-1) solid var(--grid); overflow: hidden; }
+.cc-lib-prev img, .cc-lib-prev canvas { max-width: 100%; max-height: 100%; }
+.cc-lib-prev img { width: 100%; height: 100%; object-fit: contain; background: #fff; }   /* previews are 4:3 tiles; never cropped */
+.cc-lib-prev .bi { font-size: 2rem; color: var(--ink-2); }
+.cc-lib-meta p { margin: 0 0 .2rem; font-size: .875rem; overflow-wrap: anywhere; }
+.cc-lib-name { font-weight: 600; }
+.cc-lib-tags { display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; }
+.cc-lib-badge { display: inline-block; padding: 0 .35rem; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); font-size: .75rem; font-weight: 600; }
+.cc-lib-warn { color: var(--layer-red); font-weight: 600; }
+.cc-lib-empty { padding: 1.5rem 0; }
+.cc-lib-rows { list-style: none; margin: 0 0 .75rem; padding: 0; font-size: .875rem; }
+.cc-lib-rows li { display: grid; grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr) auto; gap: .5rem .75rem; align-items: baseline; padding: .4rem 0; border-top: var(--pen-1) solid var(--grid); }
+.cc-lib-credits li { grid-template-columns: 4rem minmax(0, 1fr) auto; }
+.cc-lib-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.cc-lib-attrib, .cc-lib-feed { overflow-wrap: anywhere; }
+.cc-lib-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.cc-att-ro { overflow-wrap: anywhere; }
+.cc-att-credit { overflow-wrap: anywhere; }
+.cc-choose { display: grid; gap: .5rem; }
+.cc-choose .cc-note { margin: 0; }
+.cc-choose-list { height: auto; min-height: 12rem; }
+/* Save as: one ruled row per format */
+.cc-formats { display: grid; gap: .6rem; }
+/* Save as (FX.391): the format list scrolls inside the dialog; the title and the Save / Cancel row stay in view */
+.cc-saveas[open] { display: flex; flex-direction: column; overflow: hidden; }
+.cc-saveas .cc-formats { overflow: auto; min-height: 0; }
+.cc-format { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .65rem; align-items: start; padding: .65rem .75rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.cc-format:has(input:checked) { border: var(--pen-2) solid var(--ink); padding: calc(.65rem - 1px) calc(.75rem - 1px); }
+.cc-format input { margin-top: .2rem; accent-color: var(--ink); }
+.cc-format-text { display: grid; gap: .15rem; min-width: 0; }
+.cc-format-name { font-weight: 650; display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
+.cc-format-file { font-weight: 400; color: var(--ink-2); font-size: .875rem; overflow-wrap: anywhere; }
+.cc-format .cc-note, .cc-formats > .cc-note { margin: 0; }
+.cc-format-ver-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin: .2rem 0 .1rem; font-size: .875rem; }
+.cc-format-ver-row .select-cc { width: auto; min-width: 11rem; }
+@media (max-width: 40rem) {
+  .cc-lib-rows li { grid-template-columns: 3rem minmax(0, 1fr); }
+  .cc-lib-links { margin-left: 0; }
+}
+
+/* ---- Parameters panel (params-panel.js) ---- */
+.cc-params .cc-par-table { width: 100%; border-collapse: collapse; font-size: .8125rem; margin: .25rem 0 .5rem; table-layout: fixed; }
+.cc-params .cc-par-table th { text-align: left; font-weight: 600; color: var(--ink-2); border-bottom: var(--pen-1) solid var(--line); padding: .2rem .25rem; }
+.cc-params .cc-par-table th:nth-child(1) { width: 22%; }
+.cc-params .cc-par-table th:nth-child(3) { width: 18%; }
+.cc-params .cc-par-table th:nth-child(4) { width: 18%; }
+.cc-params .cc-par-table th:nth-child(5) { width: 1.75rem; }
+.cc-params .cc-par-table td { padding: .15rem .25rem; vertical-align: top; border-bottom: var(--pen-1) solid var(--line); }
+.cc-params .cc-par-table .cc-input { width: 100%; min-width: 0; font-size: .8125rem; padding: .15rem .3rem; }
+.cc-params .cc-par-val { font-variant-numeric: tabular-nums; }
+.cc-params span.cc-par-val { display: inline-block; padding: .2rem .3rem; }
+.cc-params .cc-par-kind { color: var(--ink-2); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: .35rem; }
+.cc-params tr.is-selected td { background: var(--sheet-2); }
+.cc-params tr.is-error .cc-par-expr { border-color: var(--layer-red); }
+.cc-par-err { display: block; color: var(--layer-red); font-size: .75rem; }
+.cc-params .cc-par-new { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: .25rem; align-items: center; }
+.cc-params .cc-par-new .cc-input { min-width: 0; font-size: .8125rem; }
+.cc-params .cc-par-msg:empty { display: none; }
+.cc-params .cc-par-del { padding: .1rem .25rem; }
+
+/* ---- the 3D tab (ws3d.js): the three.js view over the 2D canvases; the toolbar's 3D group replaces the 2D-only ones */
+.cc-tools > [hidden] { display: none !important; }
+.cc-canvases.is-3d > .cc-canvas { visibility: hidden; }
+.cc-3d { position: absolute; inset: 0; background: var(--sheet); }
+.cc-3d[hidden] { display: none; }
+.cc-3d-gl, .cc-3d-over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cc-3d-over { cursor: crosshair; touch-action: none; }
+.cc-3d-over.is-orbit { cursor: grab; }
+.cc-3d-bar { position: absolute; left: 5.5rem; right: .5rem; bottom: .35rem; display: flex; justify-content: space-between; gap: 1rem; pointer-events: none; font-size: .75rem; color: var(--ink-2); }
+.cc-3d-again { pointer-events: auto; }
+.ccacis-q { display: grid; gap: .35rem; }
+.ccacis-q-custom { display: grid; grid-template-columns: 1fr 8rem; gap: .25rem .5rem; align-items: center; }
+.cc-3d-tip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-3d-style { flex: 0 0 auto; }
+.cc-menu-list button[aria-checked="true"]::after { content: "✓"; }
+
+/* split screen (panes.js): the dividers between panes; view.js draws the panes and the active one's frame */
+.cc-dividers { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.cc-divider { position: absolute; pointer-events: auto; touch-action: none; }
+.cc-divider[data-dir="v"] { cursor: col-resize; }
+.cc-divider[data-dir="h"] { cursor: row-resize; }
+.cc-divider:hover, .cc-divider:focus-visible { background: color-mix(in srgb, var(--action) 35%, transparent); outline: none; }
+
+/* several drawings open (doctabs.js): the document tabs over the drawing, shown from the second drawing on */
+.cc-doctabs {
+  position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: var(--cc-tabs-h);
+  display: flex; align-items: stretch; gap: .25rem; padding: 0 .5rem;
+  background: var(--sheet-2); border-bottom: var(--pen-1) solid var(--line);
+}
+.cc-doctabs[hidden] { display: none; }
+.cc-stage.has-doctabs .cc-canvases { top: var(--cc-tabs-h); }
+.cc-doctab-list { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.cc-doctab-wrap { display: flex; align-items: stretch; border-top: var(--pen-3) solid transparent; }
+.cc-doctab-wrap.is-on { border-top-color: var(--action); background: var(--sheet); }
+.cc-doctab, .cc-doctab-x, .cc-doctab-tool {
+  font: inherit; font-size: .8125rem; font-weight: 600; color: var(--ink-2); background: transparent; border: 0; cursor: pointer; white-space: nowrap;
+}
+.cc-doctab { padding: .2rem .25rem .2rem .75rem; max-width: 16rem; display: flex; align-items: center; gap: .35rem; }
+.cc-doctab-name { overflow: hidden; text-overflow: ellipsis; }
+.cc-doctab-dirty { color: var(--layer-orange); font-size: .6rem; }
+.cc-doctab-wrap.is-on .cc-doctab { color: var(--ink); }
+.cc-doctab-x { padding: 0 .4rem; }
+/* 0.14 MW.482: a tab being dragged along the strip; the others slide aside */
+.cc-doctab-wrap { touch-action: pan-x; }
+.cc-doctab-list.is-reordering .cc-doctab-wrap { transition: transform .12s; user-select: none; }
+.cc-doctab-list.is-reordering .cc-doctab-wrap.is-dragging { transition: none; background: var(--sheet); box-shadow: 0 2px 6px rgb(0 0 0 / .25); cursor: grabbing; position: relative; }
+.cc-doctab-list.is-reordering { overflow-x: hidden; }
+.cc-doctab-tool { padding: 0 .45rem; }
+.cc-doctab:hover, .cc-doctab-x:hover, .cc-doctab-tool:hover { color: var(--ink); }
+.cc-doctab:focus-visible, .cc-doctab-x:focus-visible, .cc-doctab-tool:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+
+/* touch (S.8; cadcraft.js adds .is-touch on a touch screen): bigger targets, and the key row under the command line */
+.cc.is-touch .cc-tool { min-height: 3rem; }
+.cc.is-touch .cc-tab, .cc.is-touch .cc-doctab, .cc.is-touch .cc-doctab-x, .cc.is-touch .cc-doctab-tool, .cc.is-touch .cc-tab-add { min-height: 2.5rem; padding-inline: .9rem; }
+.cc.is-touch { --cc-tabs-h: 2.5rem; }
+.cc.is-touch .cc-toggle { min-height: 2.5rem; min-width: 3rem; }
+.cc-keyrow { display: flex; flex-wrap: nowrap; gap: .3rem; padding: .3rem 1rem .45rem; border-top: var(--pen-1) solid var(--grid); overflow-x: auto; scrollbar-width: none; }   /* 2026-11-12 (owner): one row, Enter never drops onto a second one; the keys share the width, a row too narrow for them scrolls */
+.cc-keyrow > .cc-key { flex: 0 1 auto; min-width: 2.25rem; padding-inline: clamp(.3rem, 1vw, .7rem); }
+.cc-keyrow[hidden] { display: none; }
+.cc-key {
+  font: inherit; font-size: .9375rem; font-weight: 600; color: var(--ink); background: var(--sheet); min-width: 2.75rem; min-height: 2.5rem;
+  padding: .2rem .7rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); cursor: pointer; touch-action: manipulation;
+}
+.cc-key.is-char { font-family: var(--font-mono, ui-monospace, monospace); }
+.cc-key.is-enter { margin-left: auto; min-width: 5rem; background: var(--action); color: var(--on-action); border-color: var(--action); }
+.cc-key:active { background: var(--sheet-2); }
+.cc-key.is-enter:active { filter: brightness(.9); }
+.cc-key:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
+
+/* ---- APPLOAD, the aliases file, DELBLOCKS' list, a routine's DCL dialogs (appload.js, lisp/dcl-ui.js; session cad-lisp) ---- */
+.cc-appload { width: min(46rem, calc(100vw - 2rem)); }
+.cc-aliases { width: min(44rem, calc(100vw - 2rem)); }
+.cc-db { width: min(26rem, calc(100vw - 2rem)); }
+.cc-al-body { padding: .9rem 1rem; display: grid; gap: .6rem; overflow: auto; max-height: calc(100vh - 9rem); }
+.cc-al-body > .cc-note { margin: 0; }
+.cc-al-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.cc-al-actions .cc-note { margin: 0; }
+.cc-al-msg:empty { display: none; }
+.cc-al-h { font-size: .9375rem; font-weight: 600; margin: .4rem 0 0; }
+.cc-al-list { list-style: none; margin: 0; padding: 0; border-top: var(--pen-1) solid var(--line); }
+.cc-al-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; padding: .3rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.cc-al-name { font-weight: 600; overflow-wrap: anywhere; }
+.cc-al-meta { color: var(--ink-2); font-size: .875rem; margin-right: auto; overflow-wrap: anywhere; }
+.cc-al-tag { color: var(--ink-2); font-size: .8125rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .05rem .4rem; }
+.cc-al-empty { color: var(--ink-2); font-size: .875rem; }
+.cc-al-refused summary { cursor: pointer; font-size: .875rem; }
+.cc-appload.is-busy { cursor: progress; }
+.cc-al-text { font-family: var(--font-mono, ui-monospace, monospace); width: 100%; min-height: 16rem; resize: vertical; padding: .5rem; }
+.cc-al-errors { margin: 0; padding-left: 1.2rem; color: var(--layer-red); font-size: .875rem; }
+.cc-al-errors:empty { display: none; }
+.cc-ok-chips { display: flex; flex-wrap: wrap; gap: .375rem; max-height: 8rem; overflow-y: auto; }   /* OPT.1: the options met lately */
+.cc-ok-chips:empty { display: none; }
+.cc-ok-add { --ok-h: 2.5rem; display: grid; grid-template-columns: minmax(9rem, 1.1fr) minmax(11rem, 1.6fr) minmax(6rem, .7fr) auto; gap: .625rem; align-items: end; }   /* OPT.3: command, option, your letters, Add: one row, one height */
+.cc-ok-field { display: grid; grid-template-rows: auto var(--ok-h); gap: .25rem; font-size: .875rem; font-weight: 600; min-width: 0; margin: 0; }
+.cc-ok-field > span { line-height: 1.2; }
+/* the three controls are the same box: the Add button's height */
+.cc-ok-field .cc-select, .cc-ok-field .cc-input { box-sizing: border-box; width: 100%; height: var(--ok-h); min-height: var(--ok-h); margin: 0; padding: 0 .625rem; line-height: 1.2; }
+.cc-ok-field .cc-select { padding-right: 2rem; text-overflow: ellipsis; cursor: pointer; }
+.cc-ok-field .cc-select option { font-weight: 400; color: var(--ink); background: var(--sheet-2); }
+.cc-ok-field .cc-input { text-transform: uppercase; font-family: var(--font-mono, ui-monospace, monospace); }
+.cc-ok-add > .btn-sm-cc { box-sizing: border-box; height: var(--ok-h); min-height: var(--ok-h); margin: 0; padding-block: 0; }
+.cc-ok-msg { list-style: none; padding-left: 0; margin: .25rem 0 0; }
+.cc-ok-h { font-size: 1rem; margin: 1rem 0 .25rem; }
+.cc-ok-scroll { max-height: 14rem; overflow-y: auto; }
+.cc-ok-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.cc-ok-table th, .cc-ok-table td { text-align: left; padding: .3rem .5rem; border-bottom: var(--pen-1) solid var(--line); }
+.cc-ok-table th:last-child, .cc-ok-table td:last-child { width: 2.25rem; text-align: right; }
+.cc-ok-text { margin-top: .75rem; }
+.cc-ok-text summary { cursor: pointer; }
+@media (max-width: 40rem) { .cc-ok-add { grid-template-columns: 1fr; } }
+.cc-ok-msg:empty { display: none; }
+.cc-set-btns { display: flex; flex-wrap: wrap; gap: .5rem; }   /* OPT.1: Settings › Option letters */
+.cc-ok-chip { font-family: var(--font-mono, ui-monospace, monospace); }
+.cc-db .cc-select { width: 100%; }
+.cc-dcl { width: fit-content; min-width: min(22rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); }   /* a routine's dialog is as wide as its tiles */
+.cc-dcl-body { padding: .9rem 1rem; display: flex; flex-direction: column; gap: .6rem; overflow: auto; max-height: calc(100vh - 7rem); }
+.cc-dcl-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; }
+.cc-dcl-column { display: flex; flex-direction: column; gap: .5rem; }
+.cc-dcl-body > .cc-dcl-row:last-child { justify-content: center; }
+.cc-dcl-box { margin: 0; padding: .5rem .75rem .75rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); display: flex; gap: .5rem; }
+.cc-dcl-box.is-row { flex-direction: row; flex-wrap: wrap; }
+.cc-dcl-box.is-column { flex-direction: column; }
+.cc-dcl-box legend { font-size: .875rem; padding: 0 .25rem; }
+.cc-dcl-field { display: flex; flex-direction: column; gap: .2rem; font-size: .875rem; }
+.cc-dcl-field.is-list .cc-select { min-width: 16rem; }
+.cc-dcl-check { display: flex; align-items: center; gap: .4rem; font-size: .875rem; }
+.cc-dcl-text { margin: 0; font-size: .875rem; }
+.cc-dcl-err { margin: 0; min-height: 1.2em; color: var(--layer-red); font-size: .875rem; }
+.cc-dcl-spacer { height: .4rem; }
+.cc-dcl-image { border: var(--pen-1) solid var(--line); background: var(--sheet); border-radius: var(--radius); }
+
+/* ---- Sheet Set panel (track Z; sheetset-panel.js) ---- */
+.cc-ss-tree, .cc-ss-tree ul { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
+.cc-ss-tree ul { padding-left: .9rem; border-left: var(--pen-1) solid var(--grid); margin-left: .3rem; }
+.cc-ss-tree [role=treeitem] > .cc-ss-label, .cc-ss-tree [role=treeitem] > .cc-ss-sub { display: block; }
+.cc-ss-tree [role=treeitem] { padding: .15rem .25rem; border-radius: var(--radius); cursor: default; }
+.cc-ss-tree [role=treeitem] > .cc-ss-sub { color: var(--ink-2); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-ss-set > .cc-ss-label, .cc-ss-subset > .cc-ss-label { font-weight: 600; }
+.cc-ss-sheet { cursor: grab; }
+.cc-ss-tree .is-sel > .cc-ss-label { color: var(--action); }
+.cc-ss-tree .is-sel { outline: var(--pen-1) solid var(--action); outline-offset: -1px; }
+.cc-ss-tree [role=treeitem]:focus-visible { outline: var(--pen-2) solid var(--action); }
+.cc-ss-tree .is-drop { background: var(--sheet-2); box-shadow: inset 0 2px 0 var(--action); }
+.cc-ss.is-busy { opacity: .7; cursor: progress; }
+.cc-ss-form { display: grid; gap: .6rem; }
+.cc-ss-field { display: grid; gap: .2rem; font-size: .875rem; }
+.cc-ss-field textarea { font-family: inherit; }
+.cc-ss-picks { display: grid; gap: .25rem; max-height: 50vh; overflow: auto; margin: .5rem 0; font-size: .875rem; }
+.cc-ss-pick { display: flex; gap: .4rem; align-items: baseline; }
+
+/* ---- My tools (0.5 DR.9; mytools-ui.js) ---- */
+.cc-mytool-icon { width: 1.15rem; height: 1.15rem; object-fit: contain; }
+.cc-mt-list { list-style: none; margin: .25rem 0 .5rem; padding: 0; border-top: var(--pen-1) solid var(--line); font-size: .875rem; }
+.cc-mt-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; padding: .3rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.cc-mt-name { margin-right: auto; overflow-wrap: anywhere; }
+.cc-mt-empty { color: var(--ink-2); }
+.cc-mt-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cc-mt-dlg { width: min(34rem, calc(100vw - 2rem)); }
+.cc-mt-field { display: grid; gap: .2rem; font-size: .875rem; }
+.cc-mt-field .cc-input { width: 100%; }
+.cc-mt-preview img { display: block; width: 1.5rem; height: 1.5rem; object-fit: contain; }
+
+/* a dynamic block's visibility grip opens its states here (0.5 DB.5) */
+.cc-menu-list.cc-dynvis { top: auto; right: auto; min-width: 10rem; max-height: 50vh; overflow-y: auto; z-index: 40; }
+
+/* ---- Compare settings (0.5 WL.12; compare-ui.js) ---- */
+.cc-cmp { width: min(52rem, calc(100vw - 2rem)); }
+.cc-cmp-body { padding: .9rem 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 7rem); overflow: auto; }
+.cc-cmp-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem .6rem; align-items: center; font-size: .875rem; }
+.cc-cmp-only { font-size: .875rem; display: flex; align-items: center; gap: .3rem; }
+.cc-cmp-body > .cc-note { margin: 0; }
+.cc-cmp-scroll { overflow: auto; max-height: 55vh; border-top: var(--pen-1) solid var(--line); }
+.cc-cmp-table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.cc-cmp-table th, .cc-cmp-table td { text-align: left; padding: .25rem .4rem; border-bottom: var(--pen-1) solid var(--grid); }
+.cc-cmp-table thead th { position: sticky; top: 0; background: var(--sheet-2); }
+.cc-cmp-table tr.is-diff th, .cc-cmp-table tr.is-diff td { background: color-mix(in srgb, var(--layer-orange) 14%, transparent); }
+.cc-cmp-acts { white-space: nowrap; width: 1%; }
+@media (max-width: 760px) { .cc-cmp-pick { grid-template-columns: auto minmax(0, 1fr); } }
+
+/* ---- Map layers (0.5 SG.3; maplayers.js builds the dialog — the same block in cadcraft.css and bimcraft.css) ---- */
+.ml-dialog { width: min(44rem, 94vw); max-height: 90vh; padding: 0; }
+.ml-form { display: flex; flex-direction: column; max-height: 90vh; }
+.ml-h3 { margin: .9rem 0 .4rem; font-size: var(--fs-base); }
+.ml-body { overflow: auto; }
+.ml-note { color: var(--ink-2); margin: .3rem 0; }
+.ml-problem { color: var(--layer-red); margin: .3rem 0; }
+.ml-props { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .6rem; align-items: center; margin: .4rem 0; }
+.ml-place { grid-template-columns: repeat(2, max-content 1fr); }
+.ml-input { width: 100%; min-width: 0; }
+.ml-num { font-variant-numeric: tabular-nums; }
+.ml-select { width: 100%; }
+.ml-links { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.ml-rows { list-style: none; margin: 0; padding: 0; }
+.ml-row { padding: .4rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.ml-row.is-off .ml-name { color: var(--ink-2); }
+.ml-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.ml-net { padding: .6rem .7rem; margin-top: .7rem; background: var(--sheet-2); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.ml-attrib { position: absolute; right: .5rem; bottom: .5rem; z-index: 3; max-width: 60%; padding: .1rem .4rem; font-size: var(--fs-sm); color: var(--ink-2); background: var(--sheet); border: var(--pen-1) solid var(--line); pointer-events: auto; }
+.ml-attrib[hidden] { display: none; }
+
+/* library panel, Standard tab (stdlib.js; 0.5 MQ.3/MQ.4) */
+.cc-lib-std { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem 1rem; padding: 0 1rem .6rem; }
+.cc-lib-std > .cc-select { flex: 1 1 18rem; width: auto; }
+.cc-lib-opt { display: flex; flex-direction: column; gap: .2rem; font-size: .8125rem; }
+.cc-lib-opt[hidden] { display: none; }
+.cc-lib-opt .cc-input { width: 7rem; }
+.cc-lib-parts { overflow: auto; max-height: 50vh; }
+.cc-lib-parts table { border-collapse: collapse; font-size: .8125rem; }
+.cc-lib-parts th, .cc-lib-parts td { padding: .25rem .5rem; border-bottom: var(--pen-1) solid var(--line); text-align: left; }
+
+/* ---- A phone (0.5 Track PH; the layout is the shell's assets/js/app-phone.js + app-shell.css § Phones). CadCraft's own:
+   the command line stays whole above the bar (and above the on-screen keyboard: the shell sizes the page to what is
+   visible), its history shows the last line (it scrolls for the rest), the touch key row is one line that
+   scrolls sideways, the drawing tabs and the status line are one line each. ---- */
+
+html.cc-phone .cc-cmdline { padding-block: .1rem; }
+html.cc-phone .cc-keyrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: .2rem .5rem; gap: .25rem; }
+html.cc-phone .cc-keyrow > button { flex: 0 0 auto; min-height: 2.25rem !important; min-width: 2.5rem; padding-block: .1rem; font-size: .75rem; }
+html.cc-phone .cc-status { flex-wrap: nowrap; gap: .35rem; padding-inline: .5rem; }
+html.cc-phone .cc-status > * { flex: 0 0 auto; }
+html.cc-phone .cc-status .cc-status-msg { flex: 0 1 auto; max-width: 60vw; }
+/* a short phone upright (0.6): the key row sits at the start of the status row, which scrolls sideways */
+.cc.cc-keys-in-status .cc-status { overflow-x: auto; scrollbar-width: none; padding-block: .05rem; }
+.cc.cc-keys-in-status .cc-status > .cc-keyrow { display: flex; flex: 0 0 auto; flex-wrap: nowrap; padding: 0; border: 0; background: none; }
+.cc.cc-keys-in-status .cc-status > .cc-keyrow[hidden] { display: none; }
+.cc.cc-keys-in-status .cc-status .cc-status-msg { order: 9; }   /* a message goes after the toggles, still on the row */
+html.cc-kbd .cc-keyrow { padding-block: .1rem; }
+html.cc-phone .cc-history { height: 1.2rem; padding-block: 0; font-size: .75rem; }   /* the last line; scroll it for the rest */
+html.cc-phone .cc-tabs button, html.cc-phone .cc-tab { min-height: 2.25rem; padding-block: .15rem; font-size: .75rem; }
+html.cc-phone .cc-prompt { font-size: .8125rem; }
+html.cc-phone .cc-cmd-input { font-size: .875rem; }
+html.cc-phone .cc.is-touch, html.cc-phone .cc { --cc-tabs-h: 2.25rem; }
+
+/* ---- Align and distribute panel (0.6 DF.2, align-ui.js): over the drawing's top right, the drawing stays live ---- */
+.cc-alignpanel { position: absolute; top: .5rem; right: .5rem; z-index: 6; width: 17rem; max-width: calc(100% - 1rem); background: var(--sheet); color: var(--ink);
+  border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem .65rem .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.cc-alignpanel[hidden] { display: none; }
+.cc-align-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cc-align-head .cc-h { font-size: .9375rem; margin: 0; }
+.cc-align-close { padding: .15rem .3rem; }
+.cc-align-field { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8125rem; }
+.cc-align-field .cc-select { flex: 0 1 9.5rem; }
+.cc-align-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; }
+.cc-align-row:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, 1fr); }
+.cc-align-btn { display: flex; flex-direction: column; align-items: center; gap: .1rem; font-size: .75rem; padding: .3rem .2rem; }
+.cc-align-btn .bi { font-size: 1.05rem; }
+.cc-alignpanel .cc-note { font-size: .75rem; margin: 0; }
+html.cc-phone .cc-alignpanel { top: auto; bottom: .5rem; }
+
+/* ---- attribute editor (EATTEDIT) and block attribute manager (BATTMAN), 0.6 DF.5 (attedit-ui.js) ---- */
+.cc-attdlg { width: min(46rem, calc(100vw - 2rem)); }
+.cc-att-body { display: flex; flex-direction: column; gap: .75rem; padding: .75rem 1rem; max-height: 70vh; overflow: auto; }
+.cc-att-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.cc-att-table th, .cc-att-table td { text-align: left; padding: .25rem .35rem; border-bottom: var(--pen-1) solid var(--grid); vertical-align: middle; }
+.cc-att-table thead th { font-weight: 600; color: var(--ink-2); }
+.cc-att-table tbody tr[data-att-row] { cursor: pointer; }
+.cc-att-table tbody tr.is-on { background: var(--sheet-2); }
+.cc-att-table .cc-input { width: 100%; min-width: 6rem; }
+.cc-att-opts { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem .75rem; margin: 0; }
+.cc-att-opts legend { font-weight: 700; font-size: .875rem; padding: 0 .25rem; }
+.cc-battman-top { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.cc-battman-top .cc-select { width: auto; min-width: 10rem; }
+.cc-battman-modes { white-space: nowrap; font-size: .8125rem; }
+.cc-battman-modes .cc-check { margin-right: .4rem; }
+.cc-battman-btns { white-space: nowrap; }
+
+/* ---- File › Open a sample (0.6 DF.9) ---- */
+.cc-samples { display: flex; flex-direction: column; gap: .75rem; max-width: 34rem; }
+.cc-sample { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .6rem .75rem; }
+.cc-sample .cc-h { font-size: .9375rem; margin: 0 0 .25rem; }
+.cc-sample p { margin: 0 0 .5rem; font-size: .875rem; }
+.cc-sample-btns { display: flex; gap: .4rem; }
+
+/* ---- plot style tables (0.6 DC.14; plotstyle-ui.js) ---- */
+.cc-psdlg { width: min(56rem, calc(100vw - 2rem)); }
+.cc-ps-body { display: grid; gap: .5rem; padding: .75rem 1rem; max-height: 72vh; overflow: auto; }
+.cc-ps-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.cc-ps-bar .cc-select { width: auto; min-width: 12rem; flex: 1 1 12rem; }
+.cc-ps-main { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: .75rem; align-items: start; }
+.cc-ps-grid { display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); gap: 2px; margin-bottom: .375rem; }
+.cc-ps-cell { position: relative; padding: 0; border: var(--pen-1) solid var(--line); border-radius: var(--radius); background: var(--sheet); aspect-ratio: 1; min-width: 0; cursor: pointer; }
+.cc-ps-sw { position: absolute; inset: 2px; border-radius: 1px; }
+.cc-ps-cell.is-set::after { content: ''; position: absolute; top: 1px; right: 1px; width: .35rem; height: .35rem; background: var(--ink); border: 1px solid var(--sheet); border-radius: 50%; }
+.cc-ps-cell.is-on { outline: var(--pen-3) solid var(--action); outline-offset: 0; z-index: 1; }
+.cc-ps-cell:focus-visible { outline: var(--pen-3) solid var(--action); outline-offset: 1px; }
+.cc-ps-mark { position: absolute; left: 1px; bottom: 0; font-size: .5rem; line-height: 1; color: var(--ink); text-shadow: 0 0 2px var(--sheet); }
+.cc-ps-colorin { width: 2.5rem; height: 1.9rem; padding: 0; border: var(--pen-1) solid var(--line); background: var(--sheet); }
+@media (max-width: 760px) {
+  .cc-ps-main { grid-template-columns: minmax(0, 1fr); }
+  .cc-ps-grid { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+}
+
+/* History panel (0.7 D7.31; history-ui.js): not modal, at the right of the drawing; the compare's colours as in view.js COMPARE_COLORS */
+.cc-hist { width: min(34rem, calc(100vw - 2rem)); position: fixed; inset: auto 1rem auto auto; top: 5.5rem; margin: 0; z-index: 60; }   /* above the floating panels (z-index up to 46) */
+.cc-hist-body { padding: .75rem 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 9rem); overflow: auto; }
+.cc-hist-tabs { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .875rem; }
+.cc-hist-against { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; align-items: center; font-size: .875rem; }
+.cc-hist-list, .cc-hist-items { list-style: none; margin: 0; padding: 0; display: grid; }
+.cc-hist-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; padding: .4rem 0; border-bottom: var(--pen-1) solid var(--grid); }
+.cc-hist-what { display: grid; gap: .1rem; font-size: .875rem; }
+.cc-hist-meta { margin: 0; }
+.cc-hist-acts { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: flex-end; }
+.cc-hist-error { color: var(--layer-red); }
+.cc-hist-h3 { font-size: .95rem; margin: .4rem 0 0; }
+.cc-hist-result { display: grid; gap: .45rem; border-top: var(--pen-2) solid var(--line); padding-top: .5rem; }
+.cc-hist-legend { list-style: none; margin: 0; padding: 0; display: flex; gap: .9rem; flex-wrap: wrap; font-size: .8125rem; }
+.cc-hist-legend li, .cc-hist-item { display: flex; align-items: center; gap: .4rem; }
+.cc-hist-chip { width: .9rem; height: .5rem; flex: none; border-radius: 1px; background: var(--chip, currentColor); }
+.cc-hist .is-added { --chip: #1a9850; }
+.cc-hist .is-removed { --chip: #d73027; }
+.cc-hist .is-changed { --chip: #e08a00; }
+.cc-hist-legend .is-changed .cc-hist-chip { background: repeating-linear-gradient(90deg, #e08a00 0 4px, transparent 4px 7px); }
+.cc-hist-items { max-height: 14rem; overflow: auto; border-top: var(--pen-1) solid var(--grid); }
+.cc-hist-item { appearance: none; background: transparent; border: 0; border-bottom: var(--pen-1) solid var(--grid); padding: .25rem .1rem; width: 100%; text-align: left; font: inherit; font-size: .8125rem; color: inherit; cursor: pointer; }
+.cc-hist-item:hover:not(:disabled) { background: var(--sheet-2); }
+.cc-hist-item:disabled { opacity: .55; cursor: default; }
+.cc-hist-kind { font-weight: 600; }
+.cc-hist-show { font-size: .875rem; display: flex; gap: .3rem; align-items: center; }
+@media (max-width: 760px) { .cc-hist { inset: auto; top: 3rem; left: .5rem; right: .5rem; width: auto; } .cc-hist-row { grid-template-columns: 1fr; } .cc-hist-acts { justify-content: flex-start; } }
+
+/* Dimension style manager (0.7 D7.14, dimstyle-ui.js) */
+.cc-dsdlg { width: min(40rem, calc(100vw - 2rem)); }
+.cc-ds-body { display: grid; gap: .6rem; padding: .75rem 1rem; max-height: 72vh; overflow: auto; }
+.cc-ds-list { list-style: none; margin: 0; padding: 0; border-top: var(--pen-1) solid var(--line); }
+.cc-ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; padding: .35rem .5rem; border-bottom: var(--pen-1) solid var(--line); cursor: pointer; }
+.cc-ds-row.is-sel { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+.cc-ds-name { font-weight: 600; }
+.cc-ds-actions, .cc-ds-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cc-ds-sub[hidden] { display: none; }
+.cc-ds-diff { margin: 0; padding-left: 1.1rem; flex-basis: 100%; }
+.cc-dsmod { width: min(38rem, calc(100vw - 2rem)); }
+.cc-ds-form { padding: .5rem 1rem .75rem; max-height: 70vh; overflow: auto; }
+.cc-ds-form .cc-pgrid { padding-bottom: .5rem; }
+
+/* ---- Toolbar dock (0.7 D7.02; Settings › CadCraft › Toolbar position, TOOLBARDOCK). Top is how it always was; the rules below only
+   apply to the other sides, and only on a wide window (a phone keeps the shell's own top / bottom bar). The menu styles' bars live
+   inside .cc-tools, so they move with it: the CadCraft toolbar suits the sides best, a ribbon is meant for top or bottom. ---- */
+@media (min-width: 761px) {
+  .cc[data-toolbar-dock="bottom"] {
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "left stage right" "tools tools tools" "cmd cmd cmd" "status status status";
+  }
+  .cc[data-toolbar-dock="bottom"] .cc-tools { border-bottom: 0; border-top: var(--pen-2) solid var(--ink); }
+  .cc[data-toolbar-dock="left"] {
+    grid-template-columns: auto 15.5rem minmax(0, 1fr) 17.5rem;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: "tools left stage right" "cmd cmd cmd cmd" "status status status status";
+  }
+  .cc[data-toolbar-dock="right"] {
+    grid-template-columns: 15.5rem minmax(0, 1fr) 17.5rem auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: "left stage right tools" "cmd cmd cmd cmd" "status status status status";
+  }
+  .cc:is([data-toolbar-dock="left"], [data-toolbar-dock="right"])[data-toolbar-rows] .cc-tools {
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; align-content: flex-start;
+    overflow-x: hidden; overflow-y: auto; max-width: 13rem; min-height: 0;
+    border-bottom: 0;
+  }
+  .cc[data-toolbar-dock="left"] .cc-tools { border-right: var(--pen-2) solid var(--ink); }
+  .cc[data-toolbar-dock="right"] .cc-tools { border-left: var(--pen-2) solid var(--ink); }
+  .cc:is([data-toolbar-dock="left"], [data-toolbar-dock="right"])[data-toolbar-rows] .cc-tools > .cc-tool-group { border-right: 0; border-bottom: var(--pen-1) solid var(--line); }
+  .cc:is([data-toolbar-dock="left"], [data-toolbar-dock="right"]) .cc-tool-row { flex-wrap: wrap; }
+  .cc:is([data-toolbar-dock="left"], [data-toolbar-dock="right"]) .cc-tools.cc-in-styled { max-width: 22rem; }
+}
+
+/* ---- Command line under the drawing only (0.12, suggestion #2169; Settings › CadCraft › Command line › Docked width; cmdline.js sets
+   data-cmd-width="view" only while docked on a wide window). The side panels run down beside it to the status bar; the panel manager
+   (app-panels.js) reads this declared grid, so the line keeps the drawing's width as panels are resized, hidden, moved or torn off.
+   Without the attribute, and on a phone or narrow window, nothing here applies. ---- */
+@media (min-width: 761px) {
+  .cc[data-cmd-width="view"] { grid-template-areas: "tools tools tools" "left stage right" "left cmd right" "status status status"; }
+  .cc[data-cmd-width="view"][data-toolbar-dock="bottom"] { grid-template-areas: "left stage right" "left cmd right" "tools tools tools" "status status status"; }
+  .cc[data-cmd-width="view"][data-toolbar-dock="left"] { grid-template-areas: "tools left stage right" "tools left cmd right" "status status status status"; }
+  .cc[data-cmd-width="view"][data-toolbar-dock="right"] { grid-template-areas: "left stage right tools" "left cmd right tools" "status status status status"; }
+  .cc[data-cmd-width="view"] .cc-cmd { border-left: var(--pen-1) solid var(--line); border-right: var(--pen-1) solid var(--line); }
+}
+
+/* The first-drawing tour (0.7 D7.06, tour.js): a small box over the drawing, bottom right, out of the way of the command line. */
+.cc-hint-tour { margin: .5rem 0 0; }
+.cc-tour { position: absolute; right: .75rem; bottom: 4.5rem; z-index: 20; }   /* 2026-11-12: colours, width and shadow from .tour-toast (app-shell.css) */
+.cc-tour.is-done { border-color: var(--layer-green, var(--action)); }
+/* Phone (owner 2026-11-28): the tour sat over the Click / Enter touch buttons and the start card; at the top of the drawing, phone-sized type. */
+html.cc-phone .cc-tour.tour-toast { top: .5rem; bottom: auto; left: .5rem; right: .5rem; width: auto !important; max-width: none !important; font-size: .875rem; padding: .6rem .75rem; }
+html.cc-phone .cc-tour.tour-toast .cc-tour-h { font-size: .9375rem; }
+html.cc-phone .cc-tour.tour-toast .cc-tour-p { font-size: .875rem; margin-bottom: .4rem; }
+.cc-tour-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cc-tour-n { font-size: .75rem; font-weight: 600; color: var(--ink-2); }
+.cc-tour-h { margin: .15rem 0 .25rem; font-weight: 700; font-size: 1rem; }
+.cc-tour-p { margin: 0 0 .5rem; font-size: .875rem; line-height: 1.45; }
+.cc-tour-foot { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cc-tour-ok { color: var(--layer-green, var(--action)); }
+
+/* ---- Laser panel (0.7 SU.772, laser-cad.js over lib/laser's laser-panel.css): over the drawing's top right, the drawing stays live ---- */
+.cc-laserpanel { position: absolute; top: .5rem; right: .5rem; z-index: 6; width: min(42rem, calc(100% - 1rem)); max-height: calc(100% - 1rem); overflow: auto;
+  background: var(--sheet); color: var(--ink); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem .65rem .6rem; }
+.cc-laserpanel[hidden] { display: none; }
+.cc-laserpanel .cc-align-head .cc-h { margin: 0; }
+.cc-laser-body .cc-note { font-size: .8125rem; margin: .25rem 0; }
+.cc-laser-block { margin: .6rem 0 0; padding-top: .5rem; border-top: var(--pen-1) solid var(--grid); }
+.cc-laser-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cc-laser-head h3 { font-size: .875rem; font-weight: 700; margin: 0; }
+.cc-laser-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+.cc-laser-table th, .cc-laser-table td { padding: .2rem .3rem; border-top: var(--pen-1) solid var(--grid); text-align: left; vertical-align: middle; }
+.cc-laser-table .n { text-align: right; }
+html.cc-phone .cc-laserpanel { top: auto; bottom: .5rem; max-height: 70%; }
+
+/* ---- workspace layouts (0.7 WS.8; workspace-cadcraft.js on the shell's engine, assets/css/app-workspace.css): CadCraft's own parts inside
+   the blocks. Scope: a page with a layout on, or a panels window holding the palettes. ---- */
+.ws-stage > .cc-hint { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + 1rem); left: calc(var(--ws-sl, 0px) + 1rem); }
+.ws-stage > .cc-doctabs { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px)); left: var(--ws-sl, 0px); right: var(--ws-sr, 0px); }
+.cc-stage.has-doctabs > .cc-hbar { top: calc(var(--cc-tabs-h) + .5rem); }
+.ws-stage > .cc-hbar { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + .5rem); left: calc((100% + var(--ws-sl, 0px) - var(--ws-sr, 0px)) / 2); }
+.ws-stage.has-doctabs > .cc-hbar { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h) + .5rem); }
+/* the block editor's banner (BEDIT) below the bars over the stage (and the document tabs), centred on the drawing between the side panels */
+.ws-stage > .cc-bedit { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + .5rem); left: calc((100% + var(--ws-sl, 0px) - var(--ws-sr, 0px)) / 2); }
+.ws-stage.has-doctabs > .cc-bedit { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h) + .5rem); }
+body.ws-on .ws-stage.has-doctabs > .cc-canvases.ws-fill { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h)) !important; }
+.tbx-info .cc-toggles, .ws-ribbon-box .cc-toggles { display: flex; flex-wrap: wrap; gap: .2rem; }
+.tbx-info .cc-ws-layer { min-width: 7rem; max-width: 14rem; }
+.tbx-quick [data-coords] { font-variant-numeric: tabular-nums; padding: 0 .5rem; }
+.ws-statusbar .cc-status { display: flex; flex: 1 1 auto; min-width: 0; border: 0; background: transparent; padding: 0 .5rem; gap: .75rem; }
+.cc-ws-props > .cc-sec { border: 0; }
+.cc-ws-browser { padding: .25rem .4rem; }
+.cc-ws-pb { margin: 0 0 .35rem; }
+.cc-ws-pb > summary { font-weight: 600; padding: .15rem 0; cursor: pointer; }
+.cc-ws-pb ul { list-style: none; margin: .1rem 0 .25rem; padding: 0 0 0 .75rem; }
+.cc-ws-pb li { display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.cc-ws-pb .cc-ws-pb-go { flex: 1 1 auto; min-width: 0; text-align: left; overflow-wrap: anywhere; border-color: transparent; background: transparent; }
+.cc-ws-pb .cc-ws-pb-go { display: inline-flex; align-items: center; gap: .45rem; }   /* 0.12: icon and label of a view row (Model, 3D, sheets) as far apart as on the drawing tabs (the space between them collapsed) */
+.cc-ws-pb .cc-ws-pb-go .bi { flex: 0 0 auto; }
+.cc-ws-pb .cc-ws-pb-go[aria-current="page"] { font-weight: 700; }
+.cc-ws-pb .cc-muted { flex: 0 0 auto; white-space: nowrap; }
+.cc-ws-pb-actions { display: flex; flex-wrap: wrap; gap: .2rem; margin: .1rem 0 .25rem .75rem; }
+.cc-ws-pb-empty { margin: .1rem 0 .25rem .75rem; color: var(--ink-2); }
+/* the info box keeps one height while commands start and end (the drawing under it must not move: a zoom stays where it was put); the
+   selection note's one line is the engine's (app-workspace.css .tbx-sel) */
+.tbx-info .tbx-ig-tool .tbx-ig-body { min-height: 2.75rem; align-content: flex-start; }
+
+/* Tabs inside a dialog (the Library's sources: LibraryCraft, Files…, Standard, Other feeds) are a choice, not sheet tabs: a size a hand can
+   hit (owner 2026-10-24, dialog audit: they were 22 px tall; tools/workspace-test/dialog-audit.mjs) */
+dialog .cc-tablist .cc-tab { min-height: 2.25rem; padding: .45rem .9rem .35rem; font-size: .875rem; }
+
+/* 0.8 RIBBON-COMPACT: the ribbon's inline controls (ribbon-controls.js) */
+.cc-ribbon-ctl { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.cc-ribbon-ctl select { min-width: 0; max-width: 11rem; }
+.cc-ribbon-ctl-btn { border: 1px solid var(--cc-line, #c9ced6); background: transparent; color: inherit; border-radius: 3px; width: 1.75rem; height: 1.75rem; padding: 0; line-height: 1; }
+.cc-ribbon-ctl-btn[aria-pressed="false"] { opacity: 0.55; }
+.cc-ribbon-ctl-btn:focus-visible { outline: 2px solid var(--cc-accent, #1a64d6); outline-offset: 1px; }
+.cc-addons-banner { font-size: .8125rem; max-width: 40%; }
+
+/* Layer groups and the layer filter (0.9 PLAN2D.2) */
+.cc-layer-filter { width: 100%; margin-bottom: .35rem; }
+.cc-layers li.cc-layer-grp { grid-template-columns: minmax(0, 1fr) auto; background: var(--grid); }
+.cc-layers li.is-grouped { padding-left: .5rem; }
+.cc-layer-gname { border: 0; background: none; color: inherit; padding: .1rem .15rem; text-align: left; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cc-layer-groupline { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .4rem; margin-bottom: .35rem; font-size: .8125rem; }
+.cc-layer-groupline[hidden] { display: none; }
+
+/* Text style dialog (0.9 FX.72) */
+.cc-ts-form { display: grid; gap: .4rem; margin: .6rem 0; }
+.cc-ts-field { display: grid; grid-template-columns: 9rem 1fr; align-items: center; gap: .5rem; }
+.cc-ts-sample { margin: .2rem 0 0; padding: .5rem .7rem; font-size: 1.4rem; background: var(--sheet); border: var(--pen-1) dashed var(--ink-2); border-radius: var(--radius); }
+.cc-cmd-drop { position: fixed; z-index: 30; margin: 0; padding: .2rem; list-style: none; min-width: 16rem; max-width: min(34rem, 100%); max-height: 14rem; overflow-y: auto; font-size: .8125rem; background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
+.cc-cmd-drop[hidden] { display: none; }
+.cc-cmd-drop li { padding: .15rem .45rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-cmd-drop li[aria-selected="true"], .cc-cmd-drop li:hover { color: var(--sheet); background: var(--ink); }
+.cc-cmd-alias, .cc-cmd-help { opacity: .75; }
+
+/* 0.9.1: the Layer manager dialog (layer-ui.js) */
+.cc-lmdlg { width: min(64rem, calc(100vw - 2rem)); }
+.cc-lm-current { font-size: .875rem; color: var(--ink-2); }
+.cc-lm-body { display: grid; gap: .6rem; padding: .75rem 1rem; }
+.cc-lm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cc-lm-bar .cc-lm-search { margin-left: auto; width: min(16rem, 100%); padding: .2rem .45rem; }
+.cc-lm-scroll { max-height: 56vh; overflow: auto; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.cc-lm-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.cc-lm-table th { position: sticky; top: 0; z-index: 1; background: var(--sheet-2); text-align: left; font-weight: 600; white-space: nowrap; padding: .35rem .5rem; border-bottom: var(--pen-1) solid var(--line); }
+.cc-lm-table td { padding: .2rem .5rem; border-bottom: var(--pen-1) solid var(--grid); vertical-align: middle; }
+.cc-lm-table tr.is-sel td { background: color-mix(in srgb, var(--action) 14%, transparent); }
+.cc-lm-table tr.is-current .cc-lm-name { font-weight: 700; }
+.cc-lm-table tr.is-off .cc-lm-name { color: var(--ink-2); }
+.cc-lm-c { text-align: center; width: 1%; white-space: nowrap; }
+.cc-lm-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.cc-lm-name { width: 100%; min-width: 9rem; padding: .15rem .35rem; background: transparent; border-color: transparent; }
+.cc-lm-name:hover, .cc-lm-name:focus { border-color: var(--line); background: var(--sheet); }
+.cc-lm-name[readonly] { cursor: default; }
+.cc-lm-sel { padding: .1rem .3rem; max-width: 11rem; }
+.cc-lm-status { background: none; border: 0; padding: 0 .2rem; color: var(--ink-2); cursor: pointer; font-size: 1rem; line-height: 1.4; }
+.cc-lm-status[aria-pressed="true"] { color: var(--layer-green, var(--action)); }
+.cc-lm-note { margin: 0; min-height: 1.2em; }
+.cc-lm-table .cc-swatch { display: inline-block; vertical-align: middle; }
+/* the bill of materials table dialog (0.9.1, bomzones-ui.js): settings beside the column list, the table below */
+.cc-bom-top { display: grid; grid-template-columns: minmax(15rem, 20rem) 1fr; gap: .75rem; align-items: start; }
+@media (max-width: 46rem) { .cc-bom-top { grid-template-columns: 1fr; } }
+.cc-bom-settings { display: grid; gap: .45rem; font-size: .875rem; }
+.cc-bom-field { display: grid; gap: .15rem; }
+.cc-bom-field > span:first-child { color: var(--ink-2); }
+.cc-bom-field .cc-input, .cc-bom-field .cc-select { width: 100%; padding: .2rem .45rem; }
+.cc-bom-pair { display: grid; grid-template-columns: 1fr auto; gap: .35rem; }
+.cc-bom-checks { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem .75rem; }
+.cc-bom-check { display: flex; align-items: center; gap: .3rem; }
+.cc-bom-cols { max-height: 24.5rem; }
+.cc-lm-table th.cc-bom-num { text-align: right; }
+.cc-bom-preview { max-height: 30vh; }
+.cc-bom-caption { caption-side: top; text-align: left; font-weight: 600; padding: .35rem .5rem; }
+.cc-bom-total td { font-weight: 600; border-top: var(--pen-1) solid var(--line); }
+
+/* 2026-11-12 (owner: "align properly"): an open section's head link (Library…, Open a sample) took the .9rem column gap of .cc-sec-tools (the :is() rule above outranks
+   .cc-sec-head > .cc-linkbtn), so its words sat far from the icon, unlike the sheet set's "Set". The icon-to-words gap is one space wide everywhere. */
+.cc-sec-head:not([data-af="closed"]) > .cc-linkbtn:not([hidden]) { column-gap: .25rem; }
+
+/* ---- The Pro skin (shell layouts pro-cad1 … pro-cad4, 0.10 PRO.1): the command window at the chrome's size. Two lines of history over one
+   input line, the history in the fixed-width face, the field framed like the skin's other fields. The size grips, F2 and the fit steps are unchanged. ---- */
+body.ws-skin-pro .cc-cmd { background: var(--pro-panel); border-top: 1px solid var(--pro-line); }
+body.ws-skin-pro .cc:not(.cc-fit-tight) .cc-cmd:not([data-cmd-lines="n"]) .cc-history { height: 2.375rem; }   /* FX (Imtaar 2026-11-21): a dragged number of history lines wins */
+body.ws-skin-pro .cc-history { padding: .125rem .625rem; font: .71875rem/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); color: var(--pro-muted); }
+body.ws-skin-pro .cc-history li { line-height: 1.45; }
+body.ws-skin-pro .cc-history li.is-cmd { color: var(--pro-ink); }
+/* Owner 2026-11-28 (PRO-cad1 Properties: fonts and buttons too large): the Properties head buttons and notes at the panel's small size */
+body.ws-skin-pro .ws-palettes :is(.cc-pbtn, .cc-ppick) { width: 1.375rem; height: 1.375rem; min-height: 0; padding: 0; }
+body.ws-skin-pro .ws-palettes .cc-props-head { margin-bottom: .25rem; }
+body.ws-skin-pro .ws-palettes .cc-h { margin-bottom: .25rem; }
+/* owner 2026-12-13 ("this needs more padding"): the Project browser keeps the palette's side spacing (--pro-side, app-workspace.css), like the hint above it (it sat .4rem from the edge) */
+body.ws-skin-pro .ws-palettes .cc-ws-browser { padding: .25rem var(--pro-side, .75rem); }
+body.ws-skin-pro .ws-palettes :is(.cc-note, .cc-muted) { font-size: .6875rem; }
+body.ws-skin-pro .cc-cmdline { padding: .1875rem .5rem .1875rem .625rem; gap: .375rem; background: var(--pro-band); border-top: 1px solid var(--pro-line-2); }
+body.ws-skin-pro .cc-prompt { font-size: .75rem; font-weight: 600; color: var(--pro-ink); }
+body.ws-skin-pro .cc-cmd-input { height: 1.375rem; padding: 0 .375rem; font: 500 .75rem var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); color: var(--pro-ink); background: var(--pro-field); border: 1px solid var(--pro-line); border-radius: var(--pro-r); }
+body.ws-skin-pro .cc-cmd-input:focus { border: 1px solid var(--pro-accent); }
+body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); border-radius: var(--pro-r); }
+
+/* 0.11 SU.1804 (cad-11): the Parameters manager (blockparams-ui.js) */
+.cc-bpm { width: min(56rem, 96vw); }
+.cc-bpm-body { display: flex; flex-direction: column; gap: .75rem; max-height: 70vh; overflow: auto; }
+.cc-bpm-section h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.cc-bpm-table { width: 100%; border-collapse: collapse; }
+.cc-bpm-table th, .cc-bpm-table td { padding: .2rem .3rem; text-align: left; vertical-align: middle; border-bottom: var(--pen-1) solid var(--line); }
+.cc-bpm-table .cc-input { width: 100%; min-width: 4rem; }
+.cc-bpm-vis { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem; margin-bottom: .5rem; }
+.cc-bpm-vhead { display: flex; gap: .5rem; align-items: center; }
+.cc-bpm-vhead .cc-x { margin-left: auto; }
+.cc-bpm-states { list-style: none; margin: .4rem 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.cc-bpm-state { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.cc-bpm-state .cc-input { width: 9rem; }
+.cc-bpm-state.is-now { font-weight: 600; }
+.cc-bpm-row { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.cc-bpm-row .cc-input { flex: 1 1 10rem; }
+.cc-note.is-bad { color: var(--layer-red); }
+@media (max-width: 40rem) { .cc-bpm-table thead { display: none; } .cc-bpm-table tr { display: grid; grid-template-columns: 1fr 1fr; } }
+
+/* ORS2.2: saved layer filters (layerfilters-ui.js) */
+.cc-lf { margin-bottom: .35rem; }
+.cc-lf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; align-items: center; }
+.cc-lf-count { display: block; font-size: .75rem; }
+.cc-lf-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .5rem; padding: .4rem; margin-top: .3rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; background: #fff; font-size: .8125rem; }
+.cc-lf-form[hidden] { display: none; }
+.cc-lf-field { display: grid; gap: .15rem; min-width: 0; }
+.cc-lf-field .cc-input, .cc-lf-field .cc-select { width: 100%; min-width: 0; }
+.cc-lf-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+/* ORS3.8: layer states (layerstates-ui.js) */
+.cc-ls { margin-bottom: .35rem; }
+.cc-lmdlg .cc-ls { margin: 0 0 .4rem; }
+.cc-lmdlg .cc-ls .cc-lf-row { grid-template-columns: minmax(10rem, 20rem) auto; }
+.cc-lsdlg { width: min(40rem, calc(100vw - 2rem)); }
+/* MW.316: Linetype manager (lin-ui.js) */
+.cc-ltmdlg .cc-ltm-list { max-height: 16rem; }
+.cc-ltm-prev { width: 100%; max-width: 260px; height: 26px; }
+.cc-ltm-sub { display: grid; gap: .3rem; margin: .5rem 0; padding: .4rem .5rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; }
+.cc-ltm-sub[hidden] { display: none; }
+.cc-ls-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: .25rem; max-height: 12rem; overflow: auto; margin-bottom: .5rem; }
+.cc-ls-item { display: grid; text-align: left; gap: .05rem; padding: .3rem .5rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; background: #fff; cursor: pointer; }
+.cc-ls-item.is-sel { border-color: #0d6efd; background: rgba(13, 110, 253, .08); }
+.cc-ls-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .5rem; margin-bottom: .5rem; }
+.cc-ls-form .cc-lf-actions { grid-column: 1 / -1; }
+.cc-ls-form .cc-input { width: 100%; min-width: 0; }
+.cc-ls-restore { border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; padding: .4rem .5rem; margin: 0 0 .5rem; }
+.cc-ls-props { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem .5rem; margin-bottom: .3rem; }
+.cc-ls-prop { display: flex; gap: .3rem; align-items: center; font-size: .8125rem; }
+.cc-lmdlg .cc-lf { margin: 0 0 .4rem; }
+.cc-lmdlg .cc-lf-row { grid-template-columns: minmax(10rem, 20rem) auto; }
+.cc-cyclelist .cc-cycle-row[aria-current="true"] { background: rgba(13, 110, 253, .12); }
+/* PLAN2D.6: the hatch library and pattern editor (hatchlib-ui.js) */
+.cc-hldlg { width: min(62rem, calc(100vw - 2rem)); }
+.cc-hl-body { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 22rem); gap: .75rem; align-items: start; }
+.cc-hl-left { min-width: 0; }
+.cc-hl-bar { display: flex; gap: .4rem; align-items: center; margin-bottom: .5rem; flex-wrap: wrap; }
+.cc-hl-bar .cc-input { width: auto; }
+.cc-hl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: .4rem; max-height: 26rem; overflow: auto; padding: .1rem; }
+.cc-hl-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .3rem; border: 1px solid var(--line, #c9d2da); background: #fff; border-radius: .3rem; cursor: pointer; color: inherit; }
+.cc-hl-tile.is-sel { outline: 2px solid var(--action, #1e48c8); }
+.cc-hl-prev { width: 64px; height: 64px; background: #fff; }
+.cc-hl-name { font-size: .72rem; word-break: break-all; text-align: center; }
+.cc-hl-side { min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.cc-hl-big { width: 100%; max-width: 12.5rem; aspect-ratio: 1; background: #fff; border: 1px solid var(--line, #c9d2da); }
+.cc-hl-field { display: grid; gap: .15rem; font-size: .85rem; }
+.cc-hl-field .cc-input, .cc-hl-rows .cc-input { width: 100%; min-width: 0; }
+.cc-hl-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cc-hl-rowhead, .cc-hl-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.4fr) 1.8rem; gap: .2rem; align-items: center; font-size: .72rem; }
+.cc-hl-row .cc-input { padding: .15rem .25rem; }
+.cc-hl-x { padding: .1rem .3rem; line-height: 1; }
+@media (max-width: 760px) { .cc-hl-body { grid-template-columns: 1fr; } }
+
+/* ORS4 menu (owner 2026-11-27: File, Edit and View first). With Edit and View before Draw the toolbar took one line more between 1280 and
+   1919 px, so there those two show icons only (the name stays in the tooltip and for screen readers; Settings' "labels only" keeps words). */
+@media (min-width: 761px) and (max-width: 1919.98px) {
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group:is([data-tb-key="Edit"], [data-tb-key="View"]) .cc-tool > span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group:is([data-tb-key="Edit"], [data-tb-key="View"]) .cc-tool { min-width: 1.9rem; padding-inline: .1rem; }
+  .cc-tools > .cc-tool-group { padding-inline: .15rem; }
+  .cc-tools > .cc-tool-group .cc-tool { padding-inline: .12rem; }
+}
+@media (min-width: 761px) and (max-width: 1365.98px) {
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group[data-tb-key="File"] .cc-tool > span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group[data-tb-key="File"] .cc-tool { min-width: 1.9rem; }
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group:is([data-tb-key="File"], [data-tb-key="Edit"], [data-tb-key="View"]) .cc-tool { min-width: 1.75rem; padding-inline: .06rem; }
+}
+
+/* FX.606: the sheet tabs' right-click menu, rename in place, drag-to-reorder mark */
+.cc-tabmenu { max-height: none; min-width: 13rem; }
+.cc-tabmenu button .bi { width: 1.1rem; text-align: center; }
+/* the right button's shortcut menu on the drawing (rightmenu-cad.js): compact rows, icon then words, as tall as the window allows */
+.cc-menu-list.cc-dynvis.cc-rightmenu { max-height: calc(100vh - 1rem); min-width: 13rem; }   /* over .cc-dynvis's 50vh: the whole menu shows */
+.cc-rightmenu button { justify-content: flex-start; align-items: center; gap: .55rem; padding: .22rem .75rem; font-size: .8125rem; }
+.cc-rightmenu button .bi { width: 1.1rem; text-align: center; }
+.cc-rightmenu hr { margin: .15rem 0; }
+.cc-tab-edit { width: 12rem; max-width: 60vw; background: #fff; color: #111; padding: .15rem .4rem; }
+.cc-tab.is-drop-before { box-shadow: inset 3px 0 0 var(--action); }
+.cc-tab.is-drop-after { box-shadow: inset -3px 0 0 var(--action); }
+/* Owner 2026-11-30 (FX.634 follow-up; CadCraft was the one app left out): the start card takes the mouse like the other seven apps' do: the normal
+   pointer over its text, no click falls through to the drawing under it. Before, the card let the mouse through to the drawing, whose drawn crosshair
+   is under the card and whose own pointer is switched off (.cc-xhair-on), so over the card there was no pointer at all. */
+.cc-hint { pointer-events: auto; cursor: default; }
+
+/* DWF6 ePlot properties (plot-ui.js, dwf.js; PR getcadcraft/cadcraft#13) */
+.cc-dialog[data-dwf] { width: min(46rem, 94vw); max-width: none; }
+.cc-dwf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(92vh, 52rem); }
+.cc-dwf-body { font-size: .875rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .9rem 1.2rem; padding: .9rem 1rem; overflow: auto; align-content: start; }
+.cc-dwf-body fieldset { margin: 0; padding: .5rem .7rem .7rem; border: var(--pen-1) solid var(--line); border-radius: 4px; min-width: 0; }
+.cc-dwf-body legend { padding: 0 .3rem; font-weight: 600; font-size: .875rem; }
+.cc-dwf-body .cc-props { grid-template-columns: minmax(0, 1fr) 7.5rem; }
+.cc-dwf-body .cc-props > .cc-input, .cc-dwf-body .cc-props > .cc-select { width: 100%; min-width: 0; }
+.cc-dwf-body #cc-dwf-format, .cc-dwf-body .cc-props > .cc-ds-check { grid-column: 1 / -1; }
+.cc-dwf-body .cc-props > input[type="color"] { padding: 0 .2rem; height: 1.9rem; }
+.cc-dwf-fonts { display: grid; gap: .35rem; align-content: start; }
+.cc-dwf-fonts .cc-ds-check, .cc-dwf-body .cc-props .cc-ds-check { display: flex; align-items: center; gap: .35rem; }
+.cc-dwf-list { display: grid; gap: .2rem; margin-left: 1.4rem; max-height: 8rem; overflow: auto; }
+.cc-dwf-body > .cc-note { grid-column: 1 / -1; margin: 0; }
+/* MW.24: the Layer walk window (laywalk-ui.js), not modal */
+.cc-laywalk { position: fixed; right: 1rem; top: 5rem; z-index: 60; width: min(21rem, calc(100vw - 2rem)); display: grid; gap: .4rem; padding: .6rem; background: #fff; border: 1px solid var(--cc-line, #c9ced6); border-radius: .5rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.cc-lw-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: .2rem; max-height: 16rem; overflow: auto; }
+.cc-lw-list:focus-visible { outline: 2px solid #0d6efd; outline-offset: 1px; }
+.cc-lw-item { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; padding: .25rem .4rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .3rem; background: #fff; cursor: pointer; }
+.cc-lw-item { align-content: start; line-height: 1.25; }
+.cc-lw-item > * { margin: 0; }
+.cc-lw-item .cc-note { grid-column: 2; }
+.cc-lw-item.is-sel { border-color: #0d6efd; background: rgba(13, 110, 253, .08); }
+.cc-lw-item.is-empty .cc-lw-name { opacity: .7; font-style: italic; }
+.cc-laywalk .cc-input { width: 100%; min-width: 0; }
+/* MW.25 CLEANUP window */
+.cc-geomclean { position: fixed; right: 1rem; top: 5rem; z-index: 60; width: min(24rem, calc(100vw - 2rem)); display: grid; gap: .4rem; padding: .6rem; background: #fff; border: 1px solid var(--cc-line, #c9ced6); border-radius: .5rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.cc-gc-tol { display: grid; grid-template-columns: 1fr 1fr auto; gap: .4rem; align-items: end; }
+.cc-gc-tol label { display: grid; gap: .15rem; font-size: .85rem; }
+.cc-gc-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: .2rem; max-height: 18rem; overflow: auto; }
+.cc-gc-list:focus-visible { outline: 2px solid #0d6efd; outline-offset: 1px; }
+.cc-gc-head { font-weight: 600; font-size: .85rem; margin-top: .3rem; }
+.cc-gc-item { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; row-gap: .2rem; padding: .25rem .4rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .3rem; background: #fff; cursor: pointer; line-height: 1.25; }
+.cc-gc-item.is-sel { border-color: #d6336c; background: #fff0f6; }
+.cc-gc-item.is-locked { opacity: .65; }
+.cc-gc-choice { grid-column: 2; }
+.cc-dimrebuild { max-height: calc(100vh - 6rem); overflow: auto; background: var(--sheet-2, #fff); color: var(--ink); }
+.cc-dimrebuild .cc-note { margin: 0; }
+.cc-dr-field label { display: grid; gap: .15rem; font-size: .85rem; }
+.cc-textrecover { max-height: calc(100vh - 6rem); overflow: auto; background: var(--sheet-2, #fff); color: var(--ink); }   /* MW.868: TXTRECOVER's review window */
+.cc-textrecover .cc-note { margin: 0; }
+.cc-textrecover .cc-gc-item { background: transparent; }
+.cc-textrecover .cc-gc-item.is-sel { background: color-mix(in srgb, #d6336c 14%, transparent); }
+.cc-tr-word { display: grid; gap: .15rem; min-width: 0; }
+.cc-tr-read { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cc-tr-read mark { padding: 0; background: #ffe58a; color: #000; }
+.cc-tr-word input { width: 100%; background: var(--sheet-2, #fff); color: var(--ink); }
+.cc-dimrebuild .cc-gc-item { background: transparent; }
+.cc-dimrebuild .cc-gc-item.is-sel { background: color-mix(in srgb, #d6336c 14%, transparent); }
+
+/* 0.13 MW.22: Settings › Marking menu: the eight slots laid out as a compass */
+.cc-mm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;max-width:30rem}
+.cc-mm-grid select{width:100%;min-width:0}
+.cc-mm-ctx{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+
+/* Font dropdown (0.13 FX.831; font-picker.js): Text style dialog and MTEXT editor */
+.cc-fp { position: relative; display: inline-block; min-width: 0; max-width: 100%; }
+.cc-ts-field .cc-fp { display: block; }
+.cc-fp-btn { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%; text-align: left; cursor: pointer; }
+.cc-fp-face { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cc-fp-caret { flex: 0 0 auto; font-size: .7rem; color: var(--ink-2); }
+.cc-fp-pop { position: fixed; z-index: 60; display: flex; flex-direction: column; font-size: .875rem; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.cc-fp-search { flex: 0 0 auto; margin: .25rem; width: calc(100% - .5rem); min-width: 0; }
+.cc-fp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: .2rem; }
+.cc-fp-none { flex: 0 0 auto; }
+.cc-fp-pop[hidden], .cc-fp-other[hidden], .cc-fp-note[hidden], .cc-fp-none[hidden], .cc-fp-opt[hidden], .cc-fp-group[hidden] { display: none; }
+.cc-fp-list:focus { outline: none; }
+.cc-fp-head { padding: .3rem .5rem .1rem; font-size: .75rem; font-weight: 600; color: var(--ink-2); }
+.cc-fp-opt { padding: .25rem .6rem; border-radius: var(--radius); cursor: pointer; white-space: nowrap; font-size: .9375rem; }
+.cc-fp-opt.is-sel { font-weight: 700; }
+.cc-fp-opt.is-sel::after { content: " \2713"; font-weight: 400; }
+.cc-fp-opt.is-active { background: var(--sheet); outline: var(--pen-1) solid var(--ink); outline-offset: -1px; }
+.cc-fp-opt.has-sample:not([hidden]) { display: flex; align-items: center; gap: .6rem; }   /* MW.702: the words, then the font's name */
+.cc-fp-sample { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; font-size: 1.0625rem; line-height: 1.6rem; height: 1.6rem; }
+.cc-fp-name { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; font-weight: 400; color: var(--ink-2); }
+.cc-fp-otheropt { margin-top: .2rem; border-top: var(--pen-1) solid var(--line); border-radius: 0 0 var(--radius) var(--radius); font-size: .875rem; }
+.cc-fp-local { display: block; width: 100%; margin: .1rem 0; padding: .25rem .6rem; font: inherit; font-size: .875rem; text-align: left; color: var(--ink); background: none; border: var(--pen-1) dashed var(--ink-2); border-radius: var(--radius); cursor: pointer; }
+.cc-fp-local:hover { background: var(--sheet); }
+.cc-fp-msg { padding: .3rem .6rem; font-size: .8125rem; color: var(--ink-2); white-space: normal; max-width: 18rem; }
+.cc-fp-other { display: block; margin-top: .25rem; width: 100%; }
+.cc-te-fbar .cc-fp.cc-te-font { width: 10rem; }
+.cc-te-fbar .cc-fp-btn { padding: .15rem .35rem; }
+.cc-te-fbar .cc-fp-other { position: absolute; z-index: 5; }
+
+/* FX.843 (s-2497): the color dialog (color-dialog.js) and the button that opens it */
+.cc-colorbtn { width: 1.5rem; height: 1.25rem; padding: 0; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); background: var(--cc-color, transparent); cursor: pointer; flex: none; }
+.cc-colorbtn:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
+.cc-colorbtn[hidden] { display: none; }
+.cc-swatch > .cc-colorbtn { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
+.cc-cd { width: min(27rem, calc(100vw - 2rem)); }
+.cc-cd-body { padding: .75rem 1rem; display: flex; flex-direction: column; gap: .6rem; }
+.cc-cd-tabs { display: flex; gap: .25rem; border-bottom: var(--pen-1) solid var(--line); }
+.cc-cd-tab { background: transparent; border: var(--pen-1) solid transparent; border-bottom: 0; padding: .3rem .7rem; cursor: pointer; color: var(--ink); border-radius: var(--radius) var(--radius) 0 0; }
+.cc-cd-tab[aria-selected="true"] { background: var(--sheet, transparent); border-color: var(--line); font-weight: 600; }
+.cc-cd-pane[hidden] { display: none; }
+.cc-cd-by { display: flex; gap: .4rem; margin-bottom: .5rem; }
+.cc-cd-by .is-on { outline: var(--pen-2) solid var(--action); outline-offset: 0; }
+.cc-cd-gridwrap { overflow-x: auto; }
+.cc-cd-grid { display: flex; flex-direction: column; gap: 1px; width: max-content; }
+.cc-cd-row { display: flex; gap: 1px; }
+.cc-cd-row [role="gridcell"] { display: block; }
+.cc-cd-gap { height: .3rem; }
+.cc-cd-sub { margin: .25rem 0 .15rem; font-size: .75rem; color: var(--muted, var(--ink)); }
+.cc-cd-sw { display: block; width: .875rem; height: .875rem; padding: 0; border: 0; border-radius: 0; cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+.cc-cd-sw:hover { outline: 1px solid var(--ink); outline-offset: 1px; position: relative; z-index: 1; }
+.cc-cd-sw:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; position: relative; z-index: 2; }
+.cc-cd-sw.is-on { outline: 2px solid var(--ink); outline-offset: 1px; position: relative; z-index: 1; }
+.cc-cd-sw-lg { width: 1.375rem; height: 1.375rem; }
+.cc-cd-recrow { display: flex; flex-wrap: wrap; gap: .25rem; }
+.cc-cd-rec + .cc-cd-rec { margin-top: .5rem; }
+.cc-cd-palrow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .35rem 0; }
+.cc-cd-palrow[hidden] { display: none; }
+.cc-cd-palrow .cc-cd-palsel, .cc-cd-palrow .cc-cd-palname { flex: 1 1 8rem; min-width: 0; width: auto; }
+.cc-cd-tc { display: flex; gap: .75rem; align-items: flex-start; }
+.cc-cd-sv { position: relative; width: 11rem; height: 9rem; flex: none; border: var(--pen-1) solid var(--line); cursor: crosshair; touch-action: none;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--cd-hue, #f00)); }
+.cc-cd-sv:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }
+.cc-cd-thumb { position: absolute; width: .75rem; height: .75rem; margin: -.375rem 0 0 -.375rem; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.cc-cd-tcr { display: flex; flex-direction: column; gap: .5rem; min-width: 0; flex: 1; }
+.cc-cd-hue { width: 100%; }
+.cc-cd-rgb { display: flex; gap: .4rem; }
+.cc-cd-num { display: flex; flex-direction: column; gap: .15rem; font-size: .75rem; min-width: 0; }
+.cc-cd-num .cc-input, .cc-cd-hex { width: 100%; min-width: 0; }
+.cc-cd-foot { display: flex; align-items: center; gap: .6rem; border-top: var(--pen-1) solid var(--line); padding-top: .6rem; flex-wrap: wrap; }
+.cc-cd-prev { width: 2.25rem; height: 1.75rem; border: var(--pen-1) solid var(--ink); display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; flex: none; }
+.cc-cd-prev.is-by { background-image: linear-gradient(135deg, transparent 45%, var(--ink) 46%, var(--ink) 54%, transparent 55%); }
+.cc-cd-nowbox { flex: 1 1 8rem; min-width: 0; }
+.cc-cd-entry { width: 8.5rem; }
+.cc-cd-bad { color: var(--danger, #b00020); }
+.cc-cd-hint { margin-right: auto; }
+@media (pointer: coarse) { .cc-cd-sw { width: 1.1rem; height: 1.1rem; } }
+
+/* MW.198: a viewport's own color, linetype, lineweight and transparency for a layer (Layers panel and Layer manager) */
+.cc-layers li > .cc-vpo-line { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem .35rem; align-items: center; min-width: 0; }   /* the panel is narrow: color | linetype over lineweight | transparency */
+.cc-layers li.cc-vpo-head, .cc-layers li.cc-vpo-foot { grid-template-columns: minmax(0, 1fr); }
+.cc-vpo-head { font-size: .75rem; color: var(--ink-2); }
+.cc-vpo-title { font-weight: 600; }
+.cc-vpo-head .cc-vpo-line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-vpo-cell { display: flex; align-items: center; gap: .1rem; min-width: 0; padding-left: .15rem; border-left: 2px solid transparent; }
+.cc-vpo-cell > .cc-colorbtn { flex: 0 0 2.2rem; }
+.cc-vpo-cell > :first-child { opacity: .5; }
+.cc-vpo-cell > :first-child:hover, .cc-vpo-cell > :first-child:focus-visible { opacity: 1; }
+.cc-vpo-cell.is-set { border-left-color: var(--layer-orange); }
+.cc-vpo-cell.is-set > :first-child { opacity: 1; font-weight: 600; }
+.cc-vpo-sel { min-width: 0; width: 100%; padding: 0 .1rem; font-size: .75rem; }
+.cc-vpo-tr { min-width: 0; width: 100%; padding: 0 .2rem; font-size: .75rem; }
+.cc-vpo-x { flex: none; background: none; border: 0; padding: 0; color: var(--ink-2); cursor: pointer; font-size: .85rem; line-height: 1; }
+.cc-vpo-x:hover { color: var(--ink); }
+.cc-lm-table .cc-vpo-sel { min-width: 6.5rem; }
+.cc-lm-table .cc-vpo-tr { width: 3rem; }
+.cc-lmdlg.is-vp { width: min(86rem, calc(100vw - 2rem)); }
+[data-lm-vp-clear] { display: block; margin-top: .4rem; }
+
+/* MW.230: the bar of Compare with a file (compare-file-ui.js), over the drawing; clouds row in the History compare too */
+.cc-cmpbar { position: absolute; top: .5rem; left: 50%; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100% - 1rem); display: grid; gap: .3rem; padding: .4rem .6rem; font-size: .8125rem; background: var(--sheet-2); color: var(--ink); border: var(--pen-1) solid var(--line); border-radius: var(--radius); box-shadow: 0 .25rem 1rem rgb(0 0 0 / .25); }
+.cc-stage.has-doctabs > .cc-cmpbar { top: calc(var(--cc-tabs-h) + .5rem); }
+.cc-cmpbar .cc-hist-legend { font-size: .8125rem; }
+.cc-cmpbar .is-added { --chip: #1a9850; }
+.cc-cmpbar .is-removed { --chip: #d73027; }
+.cc-cmpbar .is-changed { --chip: #e08a00; }
+.cc-cmpbar .is-same { --chip: #8a8a8a; }
+.cc-cmpbar-row, .cc-cmpbar-clouds { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.cc-cmpbar-gap { width: 6rem; }
+.cc-cmpbar .cc-cmpbar-gap { font-size: .75rem; line-height: 1.2; min-height: 1.5rem; height: 1.5rem; padding: 0 .5rem; border-width: 1px; font-weight: 400; }
+.cc-cmpbar-where { min-width: 3.5rem; }
+/* the Hatch panel HATCH opens (hatch-panel.js): floating, the drawing stays usable beside it */
+.cc-hp { position: fixed; z-index: 40; width: min(30rem, calc(100vw - 1rem)); max-height: calc(100vh - 6rem); display: flex; flex-direction: column; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); }
+.cc-hp[hidden] { display: none; }
+.cc-hp-head { cursor: move; user-select: none; touch-action: none; }
+.cc-hp-head .cc-h { display: flex; align-items: center; gap: .4rem; }
+.cc-hp-body { padding: .5rem .75rem; display: flex; flex-direction: column; gap: .5rem; overflow: auto; min-height: 0; }
+.cc-hp-row { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.cc-hp-label { min-width: 4.5rem; font-size: .75rem; opacity: .8; }
+.cc-hp-muted { font-size: .75rem; opacity: .7; }
+/* the Boundary toggle, the pattern groups and the .pat button are site buttons (btn-line btn-xs-cc, pressed = aria-pressed): this file only places them */
+.cc-hp-seg { display: inline-flex; gap: .25rem; }
+.cc-hp-chips { display: flex; gap: .3rem; flex-wrap: wrap; }
+.cc-hp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .3rem; max-height: 15rem; overflow: auto; padding: .1rem; }
+.cc-hp-recent { display: flex; gap: .3rem; flex-wrap: wrap; flex: 1; }
+.cc-hp-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .25rem .1rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.cc-hp-tile:hover { border-color: var(--line); }
+.cc-hp-tile.is-on { border-color: var(--action, #1e48c8); background: color-mix(in srgb, var(--action, #1e48c8) 16%, transparent); }
+.cc-hp-prev { width: 48px; height: 48px; border: 1px solid rgba(0, 0, 0, .25); border-radius: 2px; background: #fff; }
+.cc-hp-tile.is-small .cc-hp-prev { width: 32px; height: 32px; }
+.cc-hp-name { font-size: .6875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cc-hp-props { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: .35rem .5rem; align-items: center; }
+.cc-hp-props :is(input, select, button) { width: 100%; min-width: 0; }
+.cc-hp-status { margin-right: auto; font-size: .75rem; opacity: .8; }
+
+/* Object menu (0.14 MW.325, objmenu-cad.js): a small mark beside the pointer, and the menu it opens. Buttons take their look from site.css. */
+.oc-mark { position: absolute; z-index: 30; }
+.oc-menu { z-index: 31; width: 19rem; }
+.oc-sec { margin: 0 0 .5rem; }
+.oc-h { font-size: .75rem; font-weight: 700; margin: 0 0 .25rem; }
+.oc-btns { display: flex; flex-wrap: wrap; gap: .25rem; }
+.oc-counts { font-size: .8125rem; }
+@media (prefers-reduced-motion: no-preference) { .oc-mark { animation: oc-in .12s ease-out; } }
+@keyframes oc-in { from { opacity: 0; } to { opacity: 1; } }
+/* Best fit results (MW.853; align-ui.js) */
+.cc-bestfit { width: 19rem; z-index: 7; max-height: calc(100% - 1rem); overflow-y: auto; }
+.cc-bestfit-hold { font-size: .8125rem; margin: 0; }
+.cc-bestfit-facts { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: 0; font-size: .8125rem; }
+.cc-bestfit-facts dt { font-weight: 500; }
+.cc-bestfit-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.cc-bestfit-scroll { max-height: 12rem; overflow: auto; flex: 0 0 auto; }
+.cc-bestfit table { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.cc-bestfit th, .cc-bestfit td { padding: .1rem .25rem; text-align: right; }
+.cc-bestfit th:first-child { text-align: left; }
+.cc-bestfit-out td { opacity: .6; }
+.cc-bestfit-refusal { font-size: .8125rem; margin: 0; font-weight: 600; }
+.cc-bestfit-buttons { display: flex; justify-content: flex-end; gap: .4rem; position: sticky; bottom: -.6rem; z-index: 1; flex: 0 0 auto;
+  margin: 0 -.65rem -.6rem; padding: .4rem .65rem .6rem; background: var(--sheet); }   /* Apply and Cancel stay in view when the panel scrolls */
+
+/* 0.15 VX.2: move objects between layers from the Layers list (layermove-ui.js): caret, count, selection marker, "move selection here", drop target, an open layer's objects */
+.cc-layer-nmw { position: relative; flex: 1 1 auto; min-width: 1.6rem; }   /* the name and, over its end on hover or focus, the count and the move button: the caret and the selection marker sit outside it and are never covered */
+.cc-layer-nmw .cc-layer-name { display: block; width: 100%; }
+.cc-layer-nm { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+.cc-layer-nm .cc-layer-name { flex: 1 1 auto; min-width: 0; }
+.cc-layer-caret { flex: none; border: 0; background: none; color: var(--ink-2); padding: 0 .1rem; font-size: .7rem; line-height: 1; cursor: pointer; }
+.cc-layer-ov { position: absolute; inset-block: 0; inset-inline-end: 0; max-width: 100%; overflow: hidden; display: flex; align-items: center; gap: .2rem; padding-inline-start: .3rem; background: var(--sheet-2, var(--paper, transparent)); opacity: 0; pointer-events: none; }
+.cc-layers li:hover .cc-layer-ov, .cc-layers li:focus-within .cc-layer-ov { opacity: 1; pointer-events: auto; }
+.cc-layer-n { flex: none; font-size: .7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.cc-layer-sel { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--btn, var(--ink)); cursor: grab; }
+.cc-layer-sel[hidden] { display: none; }
+.cc-layer-mv { flex: none; border: 0; background: none; color: var(--ink); padding: 0 .15rem; font-size: .8rem; line-height: 1; cursor: pointer; }
+.cc-layer-mv:disabled { cursor: default; }
+@media (hover: none) { .cc-layers li.has-sel .cc-layer-ov { opacity: 1; pointer-events: auto; } }
+.cc-layers li.is-drop { outline: var(--pen-2) dashed var(--btn, var(--ink)); outline-offset: -2px; }
+.cc-layers li.cc-layer-objs { display: block; padding: 0 0 .2rem 1.4rem; border-top: 0; }
+.cc-layer-line { display: block; width: 100%; border: 0; background: none; color: var(--ink); text-align: left; font: inherit; font-size: .8125rem; padding: .1rem .3rem; cursor: grab; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-layer-line:hover, .cc-layer-line:focus-visible { background: var(--grid); }
+.cc-layer-line[aria-pressed="true"] { background: var(--grid); font-weight: 700; }
+.cc-layer-more, .cc-layer-none { margin: .1rem 0 0; }
+.cc-layerpick { min-width: 14rem; max-width: 20rem; padding: .35rem; }
+.cc-layerpick-filter { width: 100%; margin-bottom: .25rem; }
+.cc-layerpick-list { max-height: 16rem; overflow-y: auto; }
+.cc-layerpick button { justify-content: flex-start; align-items: center; gap: .4rem; font-size: .8125rem; }
+.cc-layerpick-sw { display: inline-block; width: .7rem; height: .7rem; flex: none; }
+.cc-layermenu button { justify-content: flex-start; align-items: center; gap: .55rem; padding: .22rem .75rem; font-size: .8125rem; }
+
+/* ---- VX.3: a layout that puts the left panel away ({"block": "addon", "place": "left-panel", "away": true}, api.workspace): its grid column goes too ---- */
+@media (min-width: 761px) {
+  .cc:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: 0 minmax(0, 1fr) 17.5rem; }
+  .cc[data-toolbar-dock="left"]:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: auto 0 minmax(0, 1fr) 17.5rem; }
+  .cc[data-toolbar-dock="right"]:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: 0 minmax(0, 1fr) 17.5rem auto; }
+}
+
+/* a sheet or the model in a window of its own (layout-window.js): the drawing, its tab, the toolbar and the command line */
+.cc[data-layoutwin][data-cadcraft] { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.cc[data-layoutwin] > .cc-left, .cc[data-layoutwin] > .cc-right, .cc[data-layoutwin] .cc-doctabs { display: none; }
+/* a second window is often small: the toolbar is one row that scrolls, and the buttons that belong to the main window are away */
+.cc[data-layoutwin][data-cadcraft] .cc-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.cc[data-layoutwin][data-cadcraft] .cc-tools > * { flex-shrink: 0; }
+.cc[data-layoutwin] :is([data-cmd="NEW"], [data-cmd="OPEN"], [data-cmd="SAVE"], [data-cmd="SAVEAS"], [data-cmd="CLOSE"], .cc-tab-add) { display: none !important; }
